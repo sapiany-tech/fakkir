@@ -1,0 +1,378 @@
+package com.alsabyani.fakkir.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.alsabyani.fakkir.data.model.GameMode
+import com.alsabyani.fakkir.data.model.LifelineType
+import com.alsabyani.fakkir.data.model.QuestionType
+import com.alsabyani.fakkir.domain.QuestionEngine
+import com.alsabyani.fakkir.ui.components.FakkirMascot
+import com.alsabyani.fakkir.ui.components.FakkirTopBar
+import com.alsabyani.fakkir.ui.components.GoldPrimaryButton
+import com.alsabyani.fakkir.ui.components.LuxuryCard
+import com.alsabyani.fakkir.ui.components.MascotMood
+import com.alsabyani.fakkir.ui.components.SecondaryActionButton
+import com.alsabyani.fakkir.ui.components.StatInlineItem
+import com.alsabyani.fakkir.ui.theme.AmberWarn
+import com.alsabyani.fakkir.ui.theme.CrimsonError
+import com.alsabyani.fakkir.ui.theme.ElectricBlue
+import com.alsabyani.fakkir.ui.theme.EmeraldSuccess
+import com.alsabyani.fakkir.ui.theme.GoldLight
+import com.alsabyani.fakkir.ui.theme.HairlineBorder
+import com.alsabyani.fakkir.ui.theme.LuxuryGold
+import com.alsabyani.fakkir.ui.theme.NavyCard
+import com.alsabyani.fakkir.ui.theme.NavyDeep
+import com.alsabyani.fakkir.ui.theme.RoyalPurple
+import com.alsabyani.fakkir.ui.theme.TextPrimary
+import com.alsabyani.fakkir.ui.theme.TextSecondary
+import com.alsabyani.fakkir.ui.viewmodel.ActiveQuizState
+
+@Composable
+fun QuizScreen(
+    state: ActiveQuizState,
+    reduceMotion: Boolean,
+    onBack: () -> Unit,
+    onAnswer: (String) -> Unit,
+    onNext: () -> Unit,
+    onLifeline: (LifelineType) -> Unit,
+    onRetry: () -> Unit
+) {
+    var openText by remember(state.currentIndex) { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(NavyDeep, RoyalPurple.copy(alpha = 0.4f), NavyDeep)))
+    ) {
+        val headerTitle = when (state.mode) {
+            GameMode.STAGE_JOURNEY -> "المرحلة ${state.stageNumber}"
+            else -> state.mode.labelAr
+        }
+        FakkirTopBar(
+            title = headerTitle,
+            onBack = onBack,
+            trailing = {
+                Text(
+                    text = "${state.timeLeftSec} ث",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (state.timeLeftSec <= 5) CrimsonError else GoldLight,
+                    modifier = Modifier.padding(end = 12.dp)
+                )
+            }
+        )
+
+        if (state.isFinished) {
+            QuizSummaryView(state, reduceMotion, onNext = onBack, onRetry = onRetry)
+            return@Column
+        }
+
+        val q = state.currentQuestion
+        if (q == null) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("جارٍ تجهيز الأسئلة...", style = MaterialTheme.typography.titleMedium)
+            }
+            return@Column
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Progress & Score header
+            item {
+                LuxuryCard {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        StatInlineItem("النقاط", "${state.score}", GoldLight)
+                        StatInlineItem("السؤال", "${state.currentIndex + 1}/${state.questions.size}", TextPrimary)
+                        StatInlineItem("السلسلة", "${state.currentStreak}", EmeraldSuccess)
+                        if (state.mode == GameMode.VS_AI) {
+                            StatInlineItem(state.aiDifficulty.botNameAr, "${state.aiScore}", ElectricBlue)
+                        }
+                    }
+                    if (state.mode == GameMode.VS_AI && state.aiStatusText.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(state.aiStatusText, style = MaterialTheme.typography.bodyMedium, color = ElectricBlue, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { ((state.currentIndex + 1).toFloat() / state.questions.size.coerceAtLeast(1)) },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        color = LuxuryGold,
+                        trackColor = NavyDeep
+                    )
+                }
+            }
+
+            // Question Card adapted by type
+            item {
+                val isAyah = q.type == QuestionType.COMPLETE_AYAH
+                LuxuryCard(
+                    borderColor = if (isAyah) GoldLight.copy(alpha = 0.7f) else HairlineBorder,
+                    backgroundColor = if (isAyah) RoyalPurple.copy(alpha = 0.65f) else NavyCard
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("${q.category.labelAr} · ${q.type.labelAr}", style = MaterialTheme.typography.bodyMedium, color = GoldLight)
+                        Text(q.difficulty.labelAr, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    if (q.imageKey != null) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().height(92.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = NavyDeep,
+                            border = BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.4f))
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(Icons.Default.Image, contentDescription = null, tint = GoldLight, modifier = Modifier.size(34.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text("بطاقة بصرية محلية: ${q.imageKey}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    Text(
+                        text = q.text,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = TextPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    state.hintText?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text("تلميح: $it", style = MaterialTheme.typography.bodyMedium, color = AmberWarn)
+                    }
+                    state.revealedLetterHint?.let {
+                        Spacer(Modifier.height(6.dp))
+                        Text("كشف الحرف الأول: $it", style = MaterialTheme.typography.titleMedium, color = ElectricBlue)
+                    }
+                    state.toastMessage?.let {
+                        Spacer(Modifier.height(6.dp))
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = GoldLight)
+                    }
+                }
+            }
+
+            // Answer area tailored to question type
+            if (q.type == QuestionType.OPEN_ANSWER) {
+                item {
+                    OutlinedTextField(
+                        value = openText,
+                        onValueChange = { openText = it },
+                        label = { Text("اكتب إجابتك هنا") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = LuxuryGold,
+                            unfocusedBorderColor = HairlineBorder,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary
+                        )
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    GoldPrimaryButton(
+                        text = "اعتماد الإجابة",
+                        onClick = { onAnswer(openText) },
+                        enabled = openText.isNotBlank() && state.feedbackCorrect == null,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                items(state.currentOptions) { opt ->
+                    val eliminated = opt in state.eliminatedOptions
+                    val isSelected = state.selectedAnswer == opt
+                    val isCorrectOpt = opt == q.correctAnswer
+                    val revealed = state.feedbackCorrect != null
+                    val border = when {
+                        revealed && isCorrectOpt -> EmeraldSuccess
+                        revealed && isSelected && !isCorrectOpt -> CrimsonError
+                        isSelected -> LuxuryGold
+                        else -> HairlineBorder
+                    }
+                    val bg = when {
+                        revealed && isCorrectOpt -> EmeraldSuccess.copy(alpha = 0.18f)
+                        revealed && isSelected && !isCorrectOpt -> CrimsonError.copy(alpha = 0.18f)
+                        eliminated -> NavyDeep.copy(alpha = 0.45f)
+                        else -> NavyCard
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !eliminated && !revealed) { onAnswer(opt) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = bg,
+                        border = BorderStroke(1.5.dp, border)
+                    ) {
+                        Text(
+                            text = if (eliminated) "—" else opt,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (eliminated) TextSecondary.copy(alpha = 0.4f) else TextPrimary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 15.dp, horizontal = 12.dp)
+                        )
+                    }
+                }
+            }
+
+            // Lifelines bar
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(LifelineType.entries) { life ->
+                        val allowed = QuestionEngine.isLifelineAllowed(life, q)
+                        val used = life in state.usedLifelines
+                        Surface(
+                            modifier = Modifier.clickable(enabled = allowed && !used && state.feedbackCorrect == null) { onLifeline(life) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (used || !allowed) NavyDeep.copy(alpha = 0.5f) else RoyalPurple,
+                            border = BorderStroke(1.dp, if (used || !allowed) HairlineBorder else LuxuryGold.copy(alpha = 0.6f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(life.labelAr, style = MaterialTheme.typography.bodyMedium, color = if (used || !allowed) TextSecondary else TextPrimary)
+                                Text("${life.costCoins} عملة", style = MaterialTheme.typography.bodyMedium, color = GoldLight)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Explanation / Source & Next button
+            if (state.showExplanation && state.feedbackCorrect != null) {
+                item {
+                    LuxuryCard(
+                        borderColor = if (state.feedbackCorrect) EmeraldSuccess else CrimsonError
+                    ) {
+                        Text(
+                            text = if (state.feedbackCorrect) "أحسنت! إجابة صحيحة" else "الإجابة الصحيحة: ${q.correctAnswer}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (state.feedbackCorrect) EmeraldSuccess else CrimsonError
+                        )
+                        q.explanation?.let {
+                            Spacer(Modifier.height(6.dp))
+                            Text(it, style = MaterialTheme.typography.bodyLarge)
+                        }
+                        q.source?.let {
+                            Spacer(Modifier.height(4.dp))
+                            Text("المصدر: $it", style = MaterialTheme.typography.bodyMedium, color = GoldLight)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        GoldPrimaryButton(
+                            text = if (state.currentIndex + 1 >= state.questions.size) "عرض النتيجة" else "السؤال التالي",
+                            onClick = onNext,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuizSummaryView(
+    state: ActiveQuizState,
+    reduceMotion: Boolean,
+    onNext: () -> Unit,
+    onRetry: () -> Unit
+) {
+    val mood = if (state.earnedStars >= 1 || state.score >= state.aiScore) MascotMood.CELEBRATING else MascotMood.WRONG
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        FakkirMascot(mood = mood, reduceMotion = reduceMotion, size = 104.dp)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = when (state.mode) {
+                GameMode.STAGE_JOURNEY -> if (state.earnedStars >= 1) "اكتملت المرحلة ${state.stageNumber}!" else "حاول مجدداً"
+                GameMode.VS_AI -> if (state.score >= state.aiScore) "انتصرت على ${state.aiDifficulty.botNameAr}!" else "فاز ${state.aiDifficulty.botNameAr}"
+                else -> "ملخص الجولة"
+            },
+            style = MaterialTheme.typography.headlineLarge,
+            color = GoldLight,
+            textAlign = TextAlign.Center
+        )
+        if (state.mode == GameMode.STAGE_JOURNEY) {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(3) { idx ->
+                    Icon(
+                        Icons.Default.Star,
+                        contentDescription = null,
+                        tint = if (idx < state.earnedStars) GoldLight else TextSecondary.copy(alpha = 0.25f),
+                        modifier = Modifier.size(38.dp)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        LuxuryCard(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                StatInlineItem("النقاط", "${state.score}", GoldLight)
+                StatInlineItem("صحيحة", "${state.correctCount}", EmeraldSuccess)
+                StatInlineItem("خاطئة", "${state.wrongCount}", CrimsonError)
+                StatInlineItem("أفضل سلسلة", "${state.bestStreakInRun}", ElectricBlue)
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        GoldPrimaryButton(text = "العودة", onClick = onNext, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        SecondaryActionButton(text = "إعادة المحاولة", onClick = onRetry, modifier = Modifier.fillMaxWidth())
+    }
+}

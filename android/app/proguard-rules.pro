@@ -1,0 +1,5 @@
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+-keepclassmembers class kotlinx.serialization.** { *; }
+-keep class com.alsabyani.fakkir.data.model.** { *; }
+-keep class com.alsabyani.fakkir.multiplayer.** { *; }
+-keep class androidx.room.** { *; }

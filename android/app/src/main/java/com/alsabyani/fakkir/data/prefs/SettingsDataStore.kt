@@ -1,0 +1,74 @@
+package com.alsabyani.fakkir.data.prefs
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "fakkir_settings")
+
+data class GameSettings(
+    val musicEnabled: Boolean = true,
+    val sfxEnabled: Boolean = true,
+    val volume: Float = 0.75f,
+    val questionSeconds: Int = 20,
+    val vibrationEnabled: Boolean = true,
+    val reduceEffects: Boolean = false,
+    val reduceMotion: Boolean = false
+)
+
+class SettingsDataStore(private val context: Context) {
+    private object Keys {
+        val MUSIC = booleanPreferencesKey("music_enabled")
+        val SFX = booleanPreferencesKey("sfx_enabled")
+        val VOLUME = floatPreferencesKey("volume")
+        val QUESTION_SECONDS = intPreferencesKey("question_seconds")
+        val VIBRATION = booleanPreferencesKey("vibration_enabled")
+        val REDUCE_EFFECTS = booleanPreferencesKey("reduce_effects")
+        val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+    }
+
+    val settingsFlow: Flow<GameSettings> = context.settingsDataStore.data.map { prefs ->
+        GameSettings(
+            musicEnabled = prefs[Keys.MUSIC] ?: true,
+            sfxEnabled = prefs[Keys.SFX] ?: true,
+            volume = prefs[Keys.VOLUME] ?: 0.75f,
+            questionSeconds = (prefs[Keys.QUESTION_SECONDS] ?: 20).coerceIn(10, 45),
+            vibrationEnabled = prefs[Keys.VIBRATION] ?: true,
+            reduceEffects = prefs[Keys.REDUCE_EFFECTS] ?: false,
+            reduceMotion = prefs[Keys.REDUCE_MOTION] ?: false
+        )
+    }
+
+    suspend fun update(transform: (GameSettings) -> GameSettings) {
+        context.settingsDataStore.edit { prefs ->
+            val current = GameSettings(
+                musicEnabled = prefs[Keys.MUSIC] ?: true,
+                sfxEnabled = prefs[Keys.SFX] ?: true,
+                volume = prefs[Keys.VOLUME] ?: 0.75f,
+                questionSeconds = prefs[Keys.QUESTION_SECONDS] ?: 20,
+                vibrationEnabled = prefs[Keys.VIBRATION] ?: true,
+                reduceEffects = prefs[Keys.REDUCE_EFFECTS] ?: false,
+                reduceMotion = prefs[Keys.REDUCE_MOTION] ?: false
+            )
+            val next = transform(current)
+            prefs[Keys.MUSIC] = next.musicEnabled
+            prefs[Keys.SFX] = next.sfxEnabled
+            prefs[Keys.VOLUME] = next.volume.coerceIn(0f, 1f)
+            prefs[Keys.QUESTION_SECONDS] = next.questionSeconds.coerceIn(10, 45)
+            prefs[Keys.VIBRATION] = next.vibrationEnabled
+            prefs[Keys.REDUCE_EFFECTS] = next.reduceEffects
+            prefs[Keys.REDUCE_MOTION] = next.reduceMotion
+        }
+    }
+
+    suspend fun resetDefaults() {
+        context.settingsDataStore.edit { it.clear() }
+    }
+}

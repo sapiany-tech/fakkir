@@ -1,0 +1,167 @@
+package com.alsabyani.fakkir.data.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class QuestionCategory(val labelAr: String) {
+    QURAN("القرآن الكريم"),
+    ISLAM("الدين الإسلامي"),
+    PROPHETS("الأنبياء"),
+    SEERAH("السيرة النبوية"),
+    SAHABA("الصحابة"),
+    GENERAL_CULTURE("الثقافة العامة"),
+    HISTORY("التاريخ"),
+    GEOGRAPHY("الجغرافيا"),
+    SCIENCE("العلوم"),
+    MATH("الرياضيات"),
+    FOOTBALL("كرة القدم"),
+    SPORTS("الرياضات المختلفة"),
+    ANIMALS("الحيوانات"),
+    NATURE("الطبيعة"),
+    TECHNOLOGY("التكنولوجيا"),
+    INVENTIONS("الاختراعات"),
+    ARABIC_LANGUAGE("اللغة العربية"),
+    RIDDLES("الألغاز والذكاء"),
+    MISCELLANEOUS("معلومات متنوعة")
+}
+
+@Serializable
+enum class QuestionType(val labelAr: String, val supportsChoices: Boolean, val supportsRevealLetter: Boolean) {
+    MULTIPLE_CHOICE("اختيار من متعدد", true, false),
+    TRUE_FALSE("صح أو خطأ", true, false),
+    FILL_BLANK("أكمل العبارة", true, true),
+    COMPLETE_AYAH("أكمل الآية", true, true),
+    IMAGE_RECOGNITION("تعرف على الصورة", true, false),
+    GUESS_CHARACTER("خمن الشخصية", true, true),
+    GUESS_ANIMAL("خمن الحيوان", true, true),
+    GUESS_PLACE("خمن المكان", true, true),
+    RIDDLE("ألغاز ذهنية", true, true),
+    FAST_MATH("حساب سريع", true, false),
+    ORDER_EVENTS("ترتيب الأحداث", true, false),
+    ORDER_WORDS("ترتيب الكلمات", true, false),
+    SPOT_ERROR("اكتشف الخطأ", true, false),
+    SPEED_QUESTION("سؤال سرعة", true, false),
+    OPEN_ANSWER("إجابة دون خيارات", false, true)
+}
+
+@Serializable
+enum class Difficulty(val labelAr: String, val levelWeight: Int, val basePoints: Int, val defaultSeconds: Int) {
+    EASY("سهلة", 1, 100, 22),
+    MEDIUM("متوسطة", 2, 150, 20),
+    HARD("صعبة", 3, 220, 18),
+    EXPERT("محترفة", 4, 300, 16),
+    LEGENDARY("أسطورية", 5, 400, 15)
+}
+
+@Serializable
+data class Question(
+    val id: String,
+    val text: String,
+    val category: QuestionCategory,
+    val type: QuestionType,
+    val difficulty: Difficulty,
+    val correctAnswer: String,
+    val wrongAnswers: List<String>,
+    val hint: String? = null,
+    val explanation: String? = null,
+    val source: String? = null,
+    val imageKey: String? = null,
+    val reviewStatus: String = "APPROVED"
+) {
+    fun shuffledOptions(): List<String> {
+        return when (type) {
+            QuestionType.TRUE_FALSE -> listOf("صح", "خطأ")
+            QuestionType.OPEN_ANSWER -> emptyList()
+            else -> (listOf(correctAnswer) + wrongAnswers).distinct().shuffled()
+        }
+    }
+}
+
+enum class StageBiome(
+    val labelAr: String,
+    val primaryColorHex: Long,
+    val secondaryColorHex: Long,
+    val accentColorHex: Long
+) {
+    FORESTS("الغابات", 0xFF0E292B, 0xFF1A4B42, 0xFF34D399),
+    MOUNTAINS("الجبال", 0xFF111C38, 0xFF283A63, 0xFF60A5FA),
+    CASTLES("القلاع", 0xFF1E1740, 0xFF3A2870, 0xFFD4AF37),
+    DESERT("الصحراء", 0xFF2B1C12, 0xFF5A3B1E, 0xFFF59E0B),
+    ISLANDS("الجزر", 0xFF0C223B, 0xFF164E63, 0xFF38BDF8),
+    FANTASY_CITIES("المدن الخيالية", 0xFF22133C, 0xFF4C1D95, 0xFFE879F9),
+    SPACE_WORLDS("العوالم الفضائية", 0xFF090B1A, 0xFF1E1B4B, 0xFF818CF8),
+    LUMINOUS_PASSAGES("الممرات المضيئة", 0xFF141838, 0xFF1D4ED8, 0xFFFDE047)
+}
+
+data class Stage(
+    val number: Int,
+    val difficulty: Difficulty,
+    val biome: StageBiome,
+    val questionCount: Int = 5,
+    val isMilestone: Boolean = number % 50 == 0,
+    val isMajorMilestone: Boolean = number % 100 == 0,
+    val rewardCoins: Int = when {
+        number % 100 == 0 -> 500
+        number % 50 == 0 -> 250
+        else -> 40 + (number / 25) * 5
+    },
+    val completed: Boolean = false,
+    val stars: Int = 0,
+    val bestScore: Int = 0,
+    val attempts: Int = 0,
+    val unlocked: Boolean = number == 1
+)
+
+enum class LifelineType(val labelAr: String, val costCoins: Int) {
+    REMOVE_TWO("حذف إجابتين", 30),
+    HINT("تلميح", 20),
+    EXTRA_TIME("وقت إضافي", 25),
+    SECOND_CHANCE("فرصة ثانية", 45),
+    REVEAL_LETTER("كشف حرف", 35)
+}
+
+enum class AiDifficulty(
+    val labelAr: String,
+    val botNameAr: String,
+    val accuracy: Double,
+    val minThinkMs: Long,
+    val maxThinkMs: Long
+) {
+    BEGINNER("مبتدئ", "فكّور المتدرّب", 0.50, 4800L, 10500L),
+    INTERMEDIATE("متوسط", "فكّور الباحث", 0.68, 3400L, 8200L),
+    PRO("محترف", "فكّور الحكيم", 0.82, 2400L, 6200L),
+    LEGENDARY("أسطوري", "فكّور الأسطورة", 0.91, 1700L, 4600L)
+}
+
+enum class GameMode(val labelAr: String) {
+    STAGE_JOURNEY("رحلة المراحل"),
+    VS_AI("ضد الكمبيوتر"),
+    SURVIVAL("تحدي البقاء"),
+    MINUTE_CHALLENGE("تحدي الدقيقة"),
+    HOTSPOT_MULTIPLAYER("تحدي الأصدقاء")
+}
+
+data class AvatarOption(
+    val id: String,
+    val titleAr: String,
+    val unlockCost: Int
+)
+
+val DEFAULT_AVATARS = listOf(
+    AvatarOption("fakkour_classic", "فكّور الكلاسيكي", 0),
+    AvatarOption("scholar_gold", "الحكيم الذهبي", 250),
+    AvatarOption("desert_knight", "فارس الصحراء", 400),
+    AvatarOption("cosmic_mind", "رائد الفكر", 650),
+    AvatarOption("royal_sage", "المفكر الملكي", 950)
+)
+
+data class AchievementItem(
+    val id: String,
+    val titleAr: String,
+    val descriptionAr: String,
+    val target: Int,
+    val current: Int,
+    val rewardCoins: Int,
+    val unlocked: Boolean,
+    val claimed: Boolean
+)

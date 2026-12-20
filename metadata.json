@@ -1,0 +1,6 @@
+{
+  "name": "فَكِّر – FAKKIR | مشروع Android Native",
+  "description": "مشروع Android Native متكامل بلغة Kotlin وJetpack Compose للعبة المسابقات والذكاء والمغامرات العربية فَكِّر، مع خريطة 2.5D لأكثر من 1000 مرحلة وتحدي الأصدقاء عبر Hotspot وGitHub Actions لبناء APK.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

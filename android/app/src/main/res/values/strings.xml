@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">فَكِّر</string>
+    <string name="app_full_name">فَكِّر – FAKKIR</string>
+    <string name="app_tagline">ليست مجرد أسئلة... إنها معركة العقول!</string>
+    <string name="developer_name">عبدالمجيد الصبياني</string>
+    <string name="developer_name_en">Developed by Abdulmajeed Al-Sabyani</string>
+    <string name="developer_center">مركز الصبياني فون</string>
+    <string name="developer_activity">لبرمجة وصيانة الأجهزة الذكية</string>
+    <string name="developer_location">المعرص – الشارع العام – أمام صيدلية دواكم المركزية</string>
+    <string name="developer_facebook_url">https://www.facebook.com/share/1FqGoWqQXH/</string>
+</resources>
