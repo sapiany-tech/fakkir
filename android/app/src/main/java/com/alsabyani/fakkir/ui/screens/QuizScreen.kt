@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,6 +48,7 @@ import com.alsabyani.fakkir.ui.components.FakkirTopBar
 import com.alsabyani.fakkir.ui.components.GoldPrimaryButton
 import com.alsabyani.fakkir.ui.components.LuxuryCard
 import com.alsabyani.fakkir.ui.components.MascotMood
+import com.alsabyani.fakkir.ui.components.QuestionImageCard
 import com.alsabyani.fakkir.ui.components.SecondaryActionButton
 import com.alsabyani.fakkir.ui.components.StatInlineItem
 import com.alsabyani.fakkir.ui.theme.AmberWarn
@@ -164,24 +163,12 @@ fun QuizScreen(
                         Text(q.difficulty.labelAr, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                     }
                     Spacer(Modifier.height(10.dp))
-                    if (q.imageKey != null) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().height(92.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            color = NavyDeep,
-                            border = BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.4f))
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize().padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(Icons.Default.Image, contentDescription = null, tint = GoldLight, modifier = Modifier.size(34.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Text("بطاقة بصرية محلية: ${q.imageKey}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                            }
-                        }
-                        Spacer(Modifier.height(10.dp))
+                    if (!q.imageKey.isNullOrBlank()) {
+                        QuestionImageCard(
+                            imageKey = q.imageKey,
+                            contentDescription = q.text
+                        )
+                        Spacer(Modifier.height(12.dp))
                     }
                     Text(
                         text = q.text,

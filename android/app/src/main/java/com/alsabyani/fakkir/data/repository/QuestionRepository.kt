@@ -27,12 +27,22 @@ class QuestionRepository(
     fun observeApprovedQuestionCount(): Flow<Int> = questionDao.observeApprovedCount()
 
     suspend fun ensureSeedLoaded() = withContext(Dispatchers.IO) {
+        val raw = context.assets.open("questions_seed.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val report = JsonQuestionValidator.validatePack(raw, emptySet(), emptySet())
+        if (report.accepted.isEmpty()) return@withContext
+
         val currentCount = questionDao.getApprovedCount()
         if (currentCount == 0) {
-            val raw = context.assets.open("questions_seed.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val report = JsonQuestionValidator.validatePack(raw, emptySet(), emptySet())
-            if (report.accepted.isNotEmpty()) {
-                questionDao.insertAll(report.accepted.map { it.toEntity() })
+            questionDao.insertAll(report.accepted.map { it.toEntity() })
+        } else {
+            val existingIds = questionDao.getAllIds().toSet()
+            val missing = report.accepted.filter { it.id !in existingIds }
+            if (missing.isNotEmpty()) {
+                questionDao.insertAll(missing.map { it.toEntity() })
+            }
+            // Refresh bundled seed image keys and text on app upgrade without wiping progress or custom packs
+            report.accepted.filter { !it.imageKey.isNullOrBlank() }.forEach { seed ->
+                questionDao.updateSeedVisuals(seed.id, seed.imageKey, seed.text)
             }
         }
     }

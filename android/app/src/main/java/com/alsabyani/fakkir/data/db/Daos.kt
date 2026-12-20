@@ -29,6 +29,9 @@ interface QuestionDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(items: List<QuestionEntity>): List<Long>
 
+    @Query("UPDATE questions SET imageKey = :imageKey, text = :text WHERE id = :id")
+    suspend fun updateSeedVisuals(id: String, imageKey: String?, text: String)
+
     @Query("SELECT questionId FROM used_questions ORDER BY lastUsedAt ASC")
     suspend fun getUsedQuestionIdsOldestFirst(): List<String>
 

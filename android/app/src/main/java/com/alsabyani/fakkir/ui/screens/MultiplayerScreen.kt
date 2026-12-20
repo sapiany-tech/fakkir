@@ -41,6 +41,7 @@ import com.alsabyani.fakkir.multiplayer.MatchConfig
 import com.alsabyani.fakkir.ui.components.FakkirTopBar
 import com.alsabyani.fakkir.ui.components.GoldPrimaryButton
 import com.alsabyani.fakkir.ui.components.LuxuryCard
+import com.alsabyani.fakkir.ui.components.QuestionImageCard
 import com.alsabyani.fakkir.ui.components.SecondaryActionButton
 import com.alsabyani.fakkir.ui.components.StatInlineItem
 import com.alsabyani.fakkir.ui.theme.AmberWarn
@@ -140,6 +141,13 @@ fun MultiplayerScreen(
                     LuxuryCard {
                         Text("${q.category.labelAr} · ${q.difficulty.labelAr}", style = MaterialTheme.typography.bodyMedium, color = GoldLight)
                         Spacer(Modifier.height(8.dp))
+                        if (!q.imageKey.isNullOrBlank()) {
+                            QuestionImageCard(
+                                imageKey = q.imageKey,
+                                contentDescription = q.text
+                            )
+                            Spacer(Modifier.height(10.dp))
+                        }
                         Text(q.text, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                 }

@@ -32,7 +32,63 @@ interface SeedQuestion {
   hint?: string | null;
   explanation?: string | null;
   source?: string | null;
+  imageKey?: string | null;
   reviewStatus: string;
+}
+
+const QUESTION_PHOTO_PATHS: Record<string, string> = {
+  landmark_tower: '/src/assets/images/landmark_tower_1797804061048.jpg',
+  landmark_big_ben: '/src/assets/images/landmark_big_ben_1797804062125.jpg',
+  landmark_petra: '/src/assets/images/landmark_petra_1797804062099.jpg',
+  landmark_everest: '/src/assets/images/landmark_everest_1797804064389.jpg',
+  animal_cheetah: '/src/assets/images/animal_cheetah_1797804062838.jpg',
+  animal_blue_whale: '/src/assets/images/animal_blue_whale_1797804062871.jpg'
+};
+
+function QuestionVisual({ imageKey, alt }: { imageKey: string; alt: string }) {
+  const photo = QUESTION_PHOTO_PATHS[imageKey];
+  if (photo) {
+    return (
+      <div className="overflow-hidden rounded-lg border border-[#D4AF37]/30 bg-[#0B1026]">
+        <img
+          src={photo}
+          alt={alt}
+          referrerPolicy="no-referrer"
+          className="h-44 w-full object-cover"
+        />
+      </div>
+    );
+  }
+  if (imageKey === 'science_heart') {
+    return (
+      <div className="overflow-hidden rounded-lg border border-[#D4AF37]/30 bg-[#0E1730] flex items-center justify-center h-44">
+        <svg viewBox="0 0 400 300" className="h-full w-full" aria-label={alt}>
+          <rect width="400" height="300" fill="#0E1730" />
+          <circle cx="200" cy="150" r="115" fill="none" stroke="#1E3A5F" strokeWidth="2" />
+          <circle cx="200" cy="150" r="85" fill="none" stroke="#2563EB" strokeOpacity="0.4" strokeWidth="2" />
+          <path d="M20,165 L95,165 L112,140 L128,192 L145,108 L165,205 L182,165 L220,165 L236,138 L254,190 L270,115 L288,165 L380,165" fill="none" stroke="#38BDF8" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" strokeOpacity="0.7" />
+          <path d="M204,242 C204,242 124,190 124,124 C124,90 150,68 178,68 C195,68 202,78 204,88 C206,78 213,68 230,68 C258,68 284,90 284,124 C284,190 204,242 204,242 Z" fill="#7F1D1D" />
+          <path d="M200,236 C200,236 120,184 120,118 C120,84 146,62 174,62 C191,62 198,72 200,82 C202,72 209,62 226,62 C254,62 280,84 280,118 C280,184 200,236 200,236 Z" fill="#DC2626" />
+          <path d="M142,118 C142,96 156,82 174,80 C166,94 162,110 162,126 C162,146 170,166 184,186 C158,166 142,142 142,118 Z" fill="#F87171" fillOpacity="0.45" />
+        </svg>
+      </div>
+    );
+  }
+  if (imageKey === 'animal_camel') {
+    return (
+      <div className="overflow-hidden rounded-lg border border-[#D4AF37]/30 bg-[#F59E0B] flex items-center justify-center h-44">
+        <svg viewBox="0 0 400 300" className="h-full w-full" aria-label={alt}>
+          <rect width="400" height="200" fill="#F59E0B" />
+          <rect y="90" width="400" height="110" fill="#FBBF24" fillOpacity="0.6" />
+          <circle cx="295" cy="95" r="48" fill="#FEF3C7" />
+          <path d="M0,185 Q100,145 210,182 T400,175 L400,300 L0,300 Z" fill="#D97706" />
+          <path d="M0,222 Q130,182 250,218 T400,208 L400,300 L0,300 Z" fill="#B45309" />
+          <path d="M126,242 L134,185 C124,180 120,170 122,158 C126,144 140,140 154,136 C164,120 178,108 196,108 C216,108 228,124 238,136 C250,136 260,130 264,116 C268,102 272,88 286,86 L300,86 C306,86 308,92 304,96 L290,100 C286,118 280,142 266,158 C258,168 248,176 244,188 L250,242 L238,242 L230,194 C224,196 218,196 214,196 L210,242 L198,242 L200,194 C188,194 176,192 168,190 L162,242 L150,242 L156,194 C150,192 146,190 144,190 L138,242 Z" fill="#2D1608" />
+        </svg>
+      </div>
+    );
+  }
+  return null;
 }
 
 const QUESTIONS = seedQuestions as SeedQuestion[];
@@ -78,7 +134,9 @@ export default function App() {
 
   const filteredQuestions = useMemo(() => {
     return QUESTIONS.filter((q) => {
-      const matchCat = categoryFilter === 'ALL' || q.category === categoryFilter;
+      const matchCat =
+        categoryFilter === 'ALL' ||
+        (categoryFilter === 'VISUAL_ONLY' ? Boolean(q.imageKey) : q.category === categoryFilter);
       const s = questionQuery.trim();
       const matchText = !s || q.text.includes(s) || q.correctAnswer.includes(s);
       return matchCat && matchText;
@@ -322,6 +380,7 @@ export default function App() {
                   className="rounded-lg border border-[#D4AF37]/25 bg-[#141B3A] px-3 py-2 text-xs text-[#F1F3FA] focus:border-[#D4AF37] focus:outline-none"
                 >
                   <option value="ALL">جميع الأقسام ({QUESTIONS.length})</option>
+                  <option value="VISUAL_ONLY">الأسئلة البصرية بالصور ({QUESTIONS.filter((q) => q.imageKey).length})</option>
                   {Object.entries(CATEGORY_LABELS_AR).map(([code, label]) => (
                     <option key={code} value={code}>
                       {label}
@@ -355,6 +414,7 @@ export default function App() {
                           </span>
                           <span className="tabular-nums text-[#D4AF37]">{DIFF_AR[q.difficulty] ?? q.difficulty}</span>
                         </div>
+                        {q.imageKey && <QuestionVisual imageKey={q.imageKey} alt={q.text} />}
                         <p className="text-sm font-semibold text-[#F4F6FC] leading-relaxed">{q.text}</p>
                         {shown && (
                           <div className="border-t border-[#D4AF37]/15 pt-2 space-y-1 text-xs">

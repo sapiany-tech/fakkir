@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="400dp"
+    android:height="300dp"
+    android:viewportWidth="400"
+    android:viewportHeight="300">
+    <!-- Deep medical navy backdrop -->
+    <path
+        android:fillColor="#0E1730"
+        android:pathData="M0,0h400v300h-400z" />
+    <!-- Subtle concentric pulse rings -->
+    <path
+        android:strokeColor="#1E3A5F"
+        android:strokeWidth="2"
+        android:fillColor="#00000000"
+        android:pathData="M200,150 m-115,0 a115,115 0 1,0 230,0 a115,115 0 1,0 -230,0" />
+    <path
+        android:strokeColor="#2563EB"
+        android:strokeAlpha="0.4"
+        android:strokeWidth="2"
+        android:fillColor="#00000000"
+        android:pathData="M200,150 m-85,0 a85,85 0 1,0 170,0 a85,85 0 1,0 -170,0" />
+    <!-- ECG Pulse Wave -->
+    <path
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeAlpha="0.7"
+        android:fillColor="#00000000"
+        android:pathData="M20,165 L95,165 L112,140 L128,192 L145,108 L165,205 L182,165 L220,165 L236,138 L254,190 L270,115 L288,165 L380,165" />
+    <!-- Stylized Heart shadow -->
+    <path
+        android:fillColor="#7F1D1D"
+        android:pathData="M204,242 C204,242 124,190 124,124 C124,90 150,68 178,68 C195,68 202,78 204,88 C206,78 213,68 230,68 C258,68 284,90 284,124 C284,190 204,242 204,242 Z" />
+    <!-- Main Heart body -->
+    <path
+        android:fillColor="#DC2626"
+        android:pathData="M200,236 C200,236 120,184 120,118 C120,84 146,62 174,62 C191,62 198,72 200,82 C202,72 209,62 226,62 C254,62 280,84 280,118 C280,184 200,236 200,236 Z" />
+    <!-- Soft highlight sheen -->
+    <path
+        android:fillColor="#F87171"
+        android:fillAlpha="0.45"
+        android:pathData="M142,118 C142,96 156,82 174,80 C166,94 162,110 162,126 C162,146 170,166 184,186 C158,166 142,142 142,118 Z" />
+    <!-- Arterial accent arcs -->
+    <path
+        android:strokeColor="#FCA5A5"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M178,74 C178,52 192,40 208,42" />
+    <path
+        android:strokeColor="#60A5FA"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M214,68 C222,50 236,42 248,48" />
+    <!-- Clean inner highlight -->
+    <path
+        android:strokeColor="#FECACA"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M148,108 C150,92 162,84 176,86" />
+</vector>
