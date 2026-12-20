@@ -19,3 +19,77 @@
     text-wrap: balance;
   }
 }
+
+@keyframes fakkir-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fakkir-orbit-rev {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes fakkir-needle-sway {
+  0%, 100% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(10deg);
+  }
+}
+
+@keyframes fakkir-ripple {
+  0% {
+    transform: scale(0.72);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+.fakkir-orbit {
+  transform-origin: center;
+  animation: fakkir-orbit 16s linear infinite;
+}
+
+.fakkir-orbit-rev {
+  transform-origin: center;
+  animation: fakkir-orbit-rev 12s linear infinite;
+}
+
+.fakkir-needle {
+  transform-origin: center;
+  animation: fakkir-needle-sway 2.6s ease-in-out infinite;
+}
+
+.fakkir-ripple {
+  transform-origin: center;
+  animation: fakkir-ripple 2.4s ease-out infinite;
+}
+
+.fakkir-ripple-delayed {
+  transform-origin: center;
+  animation: fakkir-ripple 2.4s ease-out 1.2s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fakkir-orbit,
+  .fakkir-orbit-rev,
+  .fakkir-needle,
+  .fakkir-ripple,
+  .fakkir-ripple-delayed {
+    animation: none;
+  }
+}
+

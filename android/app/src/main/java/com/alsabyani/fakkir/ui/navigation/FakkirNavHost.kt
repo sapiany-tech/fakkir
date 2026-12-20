@@ -1,5 +1,13 @@
 package com.alsabyani.fakkir.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,7 +55,26 @@ fun FakkirNavHost(vm: MainViewModel = viewModel()) {
     val connDetail by vm.connectionDetail.collectAsStateWithLifecycle()
     val importMessage by vm.importMessage.collectAsStateWithLifecycle()
 
-    NavHost(navController = navController, startDestination = Screen.Home.route) {
+    NavHost(
+        navController = navController,
+        startDestination = Screen.Home.route,
+        enterTransition = {
+            if (settings.reduceMotion) EnterTransition.None
+            else fadeIn(tween(260)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 5 }
+        },
+        exitTransition = {
+            if (settings.reduceMotion) ExitTransition.None
+            else fadeOut(tween(220)) + slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 6 }
+        },
+        popEnterTransition = {
+            if (settings.reduceMotion) EnterTransition.None
+            else fadeIn(tween(240)) + slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 6 }
+        },
+        popExitTransition = {
+            if (settings.reduceMotion) ExitTransition.None
+            else fadeOut(tween(220)) + slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 5 }
+        }
+    ) {
         composable(Screen.Home.route) {
             HomeScreen(
                 profile = profile,

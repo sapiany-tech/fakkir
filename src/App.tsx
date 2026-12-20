@@ -445,29 +445,144 @@ export default function App() {
           )}
 
           {activeTab === 'biomes' && (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {STAGE_BIOMES.map((biome, index) => (
-                <div
-                  key={biome.name}
-                  className="rounded-xl border border-[#D4AF37]/15 bg-[#141B3A] p-4 space-y-2"
-                >
-                  <div className="flex items-center justify-between text-xs text-[#B3BDD8]">
-                    <span className="tabular-nums">عالم {index + 1}</span>
-                    <span style={{ color: biome.color }} className="tabular-nums font-semibold">
-                      {biome.range}
-                    </span>
-                  </div>
-                  <h3 className="text-base font-bold text-[#F4F6FC]">{biome.name}</h3>
-                  <p className="text-xs text-[#B3BDD8]">الصعوبة: {biome.difficulty}</p>
+            <div className="space-y-4">
+              <div className="rounded-xl border border-[#D4AF37]/25 bg-[#141B3A] p-5 flex flex-col sm:flex-row items-center gap-6">
+                <div className="relative h-28 w-28 shrink-0 flex items-center justify-center">
+                  <svg
+                    viewBox="0 0 120 120"
+                    className="h-28 w-28"
+                    role="img"
+                    aria-label="شعار بوصلة المعرفة الأسطرلابية"
+                  >
+                    <defs>
+                      <radialGradient id="fakkirAura" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stopColor="#D4AF37" stopOpacity="0.38" />
+                        <stop offset="65%" stopColor="#5B21B6" stopOpacity="0.14" />
+                        <stop offset="100%" stopColor="#0B1026" stopOpacity="0" />
+                      </radialGradient>
+                      <radialGradient id="fakkirMedallion" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stopColor="#5B21B6" />
+                        <stop offset="100%" stopColor="#0B1026" />
+                      </radialGradient>
+                      <linearGradient id="fakkirNeedleNorth" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#FFFFFF" />
+                        <stop offset="100%" stopColor="#F4D35E" />
+                      </linearGradient>
+                    </defs>
+
+                    <circle cx="60" cy="60" r="36" fill="none" stroke="#D4AF37" strokeWidth="1.4" className="fakkir-ripple" />
+                    <circle cx="60" cy="60" r="36" fill="none" stroke="#60A5FA" strokeWidth="1.1" className="fakkir-ripple-delayed" />
+                    <circle cx="60" cy="60" r="56" fill="url(#fakkirAura)" />
+
+                    <g className="fakkir-orbit">
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="#D4AF37" strokeOpacity="0.65" strokeWidth="2.2" />
+                      {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
+                        const rad = (deg * Math.PI) / 180;
+                        const isCardinal = deg % 90 === 0;
+                        const inner = isCardinal ? 38.6 : 41.4;
+                        return (
+                          <line
+                            key={deg}
+                            x1={60 + inner * Math.cos(rad)}
+                            y1={60 + inner * Math.sin(rad)}
+                            x2={60 + 46 * Math.cos(rad)}
+                            y2={60 + 46 * Math.sin(rad)}
+                            stroke={isCardinal ? '#F4D35E' : '#D4AF37'}
+                            strokeOpacity={isCardinal ? 1 : 0.7}
+                            strokeWidth={isCardinal ? 2.6 : 1.5}
+                            strokeLinecap="round"
+                          />
+                        );
+                      })}
+                      <circle cx="60" cy="14" r="3.6" fill="#F4D35E" />
+                      <circle cx="60" cy="106" r="2.2" fill="#D4AF37" fillOpacity="0.85" />
+                    </g>
+
+                    <g className="fakkir-orbit-rev">
+                      <path
+                        d="M 93.8 69.1 A 35 35 0 0 1 35.3 84.7"
+                        fill="none"
+                        stroke="#60A5FA"
+                        strokeOpacity="0.78"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d="M 26.2 50.9 A 35 35 0 0 1 84.7 35.3"
+                        fill="none"
+                        stroke="#D4AF37"
+                        strokeOpacity="0.78"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                      />
+                    </g>
+
+                    <circle cx="60" cy="60" r="30.5" fill="url(#fakkirMedallion)" />
+
+                    <polygon
+                      points="60,34 86,60 60,86 34,60"
+                      fill="#D4AF37"
+                      fillOpacity="0.22"
+                      stroke="#D4AF37"
+                      strokeWidth="1.9"
+                      strokeLinejoin="round"
+                    />
+                    <polygon
+                      points="78.4,41.6 78.4,78.4 41.6,78.4 41.6,41.6"
+                      fill="#D4AF37"
+                      fillOpacity="0.22"
+                      stroke="#F4D35E"
+                      strokeOpacity="0.85"
+                      strokeWidth="1.9"
+                      strokeLinejoin="round"
+                    />
+
+                    <g className="fakkir-needle">
+                      <polygon points="60,35.5 54.5,60 65.5,60" fill="url(#fakkirNeedleNorth)" />
+                      <polygon points="60,81 55,60 65,60" fill="#2563EB" fillOpacity="0.95" />
+                    </g>
+
+                    <circle cx="60" cy="60" r="5.6" fill="#0B1026" />
+                    <circle cx="60" cy="60" r="4" fill="#F4D35E" />
+                    <circle cx="59" cy="59" r="1.6" fill="#FFFFFF" />
+                  </svg>
                 </div>
-              ))}
-              <div className="sm:col-span-2 lg:col-span-4 rounded-xl border border-[#D4AF37]/20 bg-[#111733] p-4 text-xs text-[#D5DCF0] flex flex-wrap items-center justify-between gap-3">
-                <span>
-                  كل مرحلة تحتوي افتراضياً على 5 أسئلة ممزوجة من عدة أقسام · محطات مكافآت خاصة كل 50 و100 مرحلة.
-                </span>
-                <span className="text-[#F4D35E] font-semibold tabular-nums">
-                  الحد القابل للتوسع داخل StageEngine.kt: 5,000+ مرحلة
-                </span>
+
+                <div className="space-y-1.5 text-center sm:text-right">
+                  <p className="text-xs font-medium text-[#D4AF37]">
+                    الهوية البصرية الجديدة لمؤشر الخريطة والتنقل
+                  </p>
+                  <h3 className="text-lg font-bold text-[#F4F6FC]">بوصلة المعرفة الأسطرلابية</h3>
+                  <p className="text-xs leading-relaxed text-[#B3BDD8] max-w-2xl">
+                    تم استبدال مجسّم الرجل الآلي ببوصلة فلكية ذهبية بنجمة مثمّنة وحلقات دوّارة متعاكسة، تتفاعل لونياً مع حالة اللعب، مع موجات نبض ذهبية على المرحلة النشطة وهالات للمحطات المميزة (كل 50 و100 مرحلة) وانتقالات سلسة داعمة لاتجاه RTL مع احترام إعداد تقليل الحركة.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {STAGE_BIOMES.map((biome, index) => (
+                  <div
+                    key={biome.name}
+                    className="rounded-xl border border-[#D4AF37]/15 bg-[#141B3A] p-4 space-y-2"
+                  >
+                    <div className="flex items-center justify-between text-xs text-[#B3BDD8]">
+                      <span className="tabular-nums">عالم {index + 1}</span>
+                      <span style={{ color: biome.color }} className="tabular-nums font-semibold">
+                        {biome.range}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-[#F4F6FC]">{biome.name}</h3>
+                    <p className="text-xs text-[#B3BDD8]">الصعوبة: {biome.difficulty}</p>
+                  </div>
+                ))}
+                <div className="sm:col-span-2 lg:col-span-4 rounded-xl border border-[#D4AF37]/20 bg-[#111733] p-4 text-xs text-[#D5DCF0] flex flex-wrap items-center justify-between gap-3">
+                  <span>
+                    كل مرحلة تحتوي افتراضياً على 5 أسئلة ممزوجة من عدة أقسام · محطات مكافآت خاصة كل 50 و100 مرحلة.
+                  </span>
+                  <span className="text-[#F4D35E] font-semibold tabular-nums">
+                    الحد القابل للتوسع داخل StageEngine.kt: 5,000+ مرحلة
+                  </span>
+                </div>
               </div>
             </div>
           )}
