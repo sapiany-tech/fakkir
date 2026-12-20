@@ -77,7 +77,9 @@ data class MultiplayerUiState(
     val config: MatchConfig = MatchConfig(),
     val localIps: List<String> = emptyList(),
     val discoveredHosts: List<DiscoveredHost> = emptyList(),
+    val isScanning: Boolean = false,
     val opponentName: String = "",
+    val opponentAvatarId: String = "avatar_3d_explorer",
     val hostScore: Int = 0,
     val guestScore: Int = 0,
     val roundIndex: Int = -1,
@@ -87,6 +89,7 @@ data class MultiplayerUiState(
     val roundResultReveal: String? = null,
     val explanationReveal: String? = null,
     val winnerName: String? = null,
+    val matchError: String? = null,
     val matchQuestions: List<Question> = emptyList()
 )
 
@@ -136,6 +139,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var timerJob: Job? = null
     private var aiJob: Job? = null
     private var praiseJob: Job? = null
+    private var discoveryBeaconJob: Job? = null
+    private var autoScanJob: Job? = null
+    private var roundAdvanceJob: Job? = null
     private var roundStartMs: Long = 0L
     private val pendingDirectAnswers = mutableMapOf<String, Pair<String, Long>>()
 
@@ -520,7 +526,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _importMessage.value = null
     }
 
-    // ---- Local Hotspot Multiplayer ----
+    // ---- Local Hotspot Multiplayer (Crash-Proof & Auto-Discoverable) ----
 
     fun refreshLocalIps() {
         _mp.update { it.copy(localIps = discovery.localIpv4Addresses()) }
@@ -530,8 +536,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _mp.update { it.copy(config = config) }
     }
 
+    fun clearMultiplayerError() {
+        _mp.update { it.copy(matchError = null) }
+    }
+
     fun hostHotspotRoom() {
+        stopAutoDiscovery()
+        discoveryBeaconJob?.cancel()
+        roundAdvanceJob?.cancel()
         val name = profile.value.playerName
+        val avatarId = settings.value.characterAvatarId
         refreshLocalIps()
         _mp.update {
             it.copy(
@@ -540,132 +554,219 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 hostScore = 0,
                 guestScore = 0,
                 roundIndex = -1,
-                winnerName = null
+                activeQuestion = null,
+                winnerName = null,
+                matchError = null,
+                opponentName = ""
             )
         }
-        transport.startHost(name)
+        transport.startHost(name, avatarId)
         discovery.registerHost(name)
-        viewModelScope.launch { discovery.startUdpBeaconResponder(name) }
+        discoveryBeaconJob = viewModelScope.launch {
+            discovery.startUdpBeaconResponder(name, avatarId)
+        }
+    }
+
+    fun startAutoDiscovery() {
+        if (autoScanJob?.isActive == true) return
+        autoScanJob = viewModelScope.launch {
+            while (true) {
+                val cur = _mp.value
+                if (cur.isHost || cur.activeQuestion != null || connectionStatus.value == ConnectionStatus.CONNECTED) {
+                    delay(1500L)
+                    continue
+                }
+                scanForHostsOnce()
+                delay(2800L)
+            }
+        }
+    }
+
+    fun stopAutoDiscovery() {
+        autoScanJob?.cancel()
+        autoScanJob = null
+        discovery.stopDiscovery()
+        _mp.update { it.copy(isScanning = false) }
     }
 
     fun discoverHosts() {
-        _mp.update { it.copy(discoveredHosts = emptyList()) }
-        discovery.startNsdDiscovery { host ->
-            _mp.update { state ->
-                if (state.discoveredHosts.any { it.ipAddress == host.ipAddress }) state
-                else state.copy(discoveredHosts = state.discoveredHosts + host)
-            }
-        }
         viewModelScope.launch {
-            val udpHosts = discovery.probeUdpHosts()
-            _mp.update { state ->
-                val merged = (state.discoveredHosts + udpHosts).distinctBy { it.ipAddress }
-                state.copy(discoveredHosts = merged)
+            _mp.update { it.copy(discoveredHosts = emptyList(), matchError = null) }
+            scanForHostsOnce()
+        }
+    }
+
+    private suspend fun scanForHostsOnce() {
+        _mp.update { it.copy(isScanning = true) }
+        try {
+            discovery.startNsdDiscovery { host ->
+                _mp.update { state ->
+                    if (state.discoveredHosts.any { it.ipAddress == host.ipAddress }) state
+                    else state.copy(discoveredHosts = state.discoveredHosts + host)
+                }
             }
+            val found = discovery.discoverHostsComprehensive { host ->
+                _mp.update { state ->
+                    if (state.discoveredHosts.any { it.ipAddress == host.ipAddress }) state
+                    else state.copy(discoveredHosts = state.discoveredHosts + host)
+                }
+            }
+            _mp.update { state ->
+                val merged = (state.discoveredHosts + found).distinctBy { it.ipAddress }
+                state.copy(discoveredHosts = merged, isScanning = false)
+            }
+        } catch (_: Exception) {
+            _mp.update { it.copy(isScanning = false) }
         }
     }
 
     fun joinHotspotRoom(ip: String) {
-        _mp.update { it.copy(isHost = false, winnerName = null, hostScore = 0, guestScore = 0) }
-        transport.connectToHost(ip, profile.value.playerName)
+        val cleanIp = ip.trim()
+        if (cleanIp.isEmpty()) {
+            _mp.update { it.copy(matchError = "الرجاء اختيار غرفة صديقك أو إدخال عنوان IP صحيح.") }
+            return
+        }
+        stopAutoDiscovery()
+        discoveryBeaconJob?.cancel()
+        roundAdvanceJob?.cancel()
+        _mp.update {
+            it.copy(
+                isHost = false,
+                winnerName = null,
+                activeQuestion = null,
+                matchError = null,
+                hostScore = 0,
+                guestScore = 0,
+                roundIndex = -1
+            )
+        }
+        transport.connectToHost(
+            hostIp = cleanIp,
+            guestName = profile.value.playerName,
+            avatarId = settings.value.characterAvatarId
+        )
     }
 
     fun startMultiplayerMatch() {
         val state = _mp.value
         if (!state.isHost) return
+        roundAdvanceJob?.cancel()
         viewModelScope.launch {
-            val cats = state.config.categories.toSet().ifEmpty { null }
-            val qs = questionRepo.loadMixedQuestions(state.config.questionCount, state.config.difficulty, cats)
-            val matchId = UUID.randomUUID().toString().take(8)
-            scoreGuard.resetMatch()
-            transport.updateMatchId(matchId)
-            _mp.update {
-                it.copy(
-                    matchId = matchId,
-                    matchQuestions = qs,
-                    hostScore = 0,
-                    guestScore = 0,
-                    roundIndex = -1,
-                    winnerName = null
+            try {
+                val cats = state.config.categories.toSet().ifEmpty { null }
+                val ageGroup = settings.value.ageGroup
+                val qs = questionRepo.loadMixedQuestions(
+                    count = state.config.questionCount.coerceAtLeast(1),
+                    targetDifficulty = state.config.difficulty,
+                    allowedCategories = cats,
+                    ageGroup = ageGroup
                 )
+                if (qs.isEmpty()) {
+                    _mp.update { it.copy(matchError = "تعذر تحميل أسئلة المباراة حالياً. حاول مرة أخرى.") }
+                    return@launch
+                }
+                val matchId = UUID.randomUUID().toString().take(8)
+                scoreGuard.resetMatch()
+                transport.updateMatchId(matchId)
+                _mp.update {
+                    it.copy(
+                        matchId = matchId,
+                        matchQuestions = qs,
+                        hostScore = 0,
+                        guestScore = 0,
+                        roundIndex = -1,
+                        winnerName = null,
+                        matchError = null
+                    )
+                }
+                transport.send(LanMessage(kind = "CONFIG", matchId = matchId, config = state.config))
+                sendNextMultiplayerRound(0)
+            } catch (_: Exception) {
+                _mp.update { it.copy(matchError = "حدث خطأ غير متوقع أثناء بدء المباراة. جرّب البدء مجدداً.") }
             }
-            transport.send(LanMessage(kind = "CONFIG", matchId = matchId, config = state.config))
-            sendNextMultiplayerRound(0)
         }
     }
 
     private fun sendNextMultiplayerRound(index: Int) {
-        val state = _mp.value
-        if (index >= state.matchQuestions.size) {
-            val hostName = profile.value.playerName
-            val guestName = state.opponentName.ifEmpty { "الصديق" }
-            val winner = when {
-                state.hostScore > state.guestScore -> hostName
-                state.guestScore > state.hostScore -> guestName
-                else -> "تعادل"
+        try {
+            val state = _mp.value
+            if (index < 0 || index >= state.matchQuestions.size) {
+                val hostName = profile.value.playerName
+                val guestName = state.opponentName.ifEmpty { "الصديق" }
+                val winner = when {
+                    state.hostScore > state.guestScore -> hostName
+                    state.guestScore > state.hostScore -> guestName
+                    else -> "تعادل"
+                }
+                transport.send(
+                    LanMessage(
+                        kind = "MATCH_END",
+                        matchId = state.matchId,
+                        hostScore = state.hostScore,
+                        guestScore = state.guestScore,
+                        winnerName = winner
+                    )
+                )
+                _mp.update { it.copy(winnerName = winner, activeQuestion = null) }
+                viewModelScope.launch {
+                    runCatching {
+                        gameRepo.recordMatchResult("HOTSPOT", state.hostScore, state.guestScore, state.hostScore >= state.guestScore, state.hostScore / 100, 0, 0)
+                    }
+                }
+                return
             }
+
+            val q = state.matchQuestions[index]
+            val safeOptions = q.shuffledOptions().ifEmpty { listOf(q.correctAnswer) }
+            val publicPayload = PublicQuestionPayload(
+                questionId = q.id,
+                text = q.text,
+                category = q.category,
+                type = q.type,
+                difficulty = q.difficulty,
+                options = safeOptions,
+                hint = q.hint,
+                imageKey = q.imageKey
+            )
+            val turnOwner = if (state.config.duelMode == DuelMode.DIRECT) "BOTH" else if (index % 2 == 0) "HOST" else "GUEST"
+            pendingDirectAnswers.clear()
+            roundStartMs = System.currentTimeMillis()
+            _mp.update {
+                it.copy(
+                    roundIndex = index,
+                    activeQuestion = publicPayload,
+                    turnOwner = turnOwner,
+                    mySubmittedAnswer = null,
+                    roundResultReveal = null,
+                    explanationReveal = null,
+                    matchError = null
+                )
+            }
+            // Host-authoritative: never leak correctAnswer before round resolution!
             transport.send(
                 LanMessage(
-                    kind = "MATCH_END",
+                    kind = "QUESTION",
                     matchId = state.matchId,
-                    hostScore = state.hostScore,
-                    guestScore = state.guestScore,
-                    winnerName = winner
+                    roundIndex = index,
+                    questionId = q.id,
+                    turnOwner = turnOwner,
+                    question = publicPayload
                 )
             )
-            _mp.update { it.copy(winnerName = winner, activeQuestion = null) }
-            viewModelScope.launch {
-                gameRepo.recordMatchResult("HOTSPOT", state.hostScore, state.guestScore, state.hostScore >= state.guestScore, state.hostScore / 100, 0, 0)
-            }
-            return
+        } catch (_: Exception) {
+            _mp.update { it.copy(matchError = "تعذر إرسال السؤال التالي — تحقّق من الاتصال.") }
         }
-
-        val q = state.matchQuestions[index]
-        val publicPayload = PublicQuestionPayload(
-            questionId = q.id,
-            text = q.text,
-            category = q.category,
-            type = q.type,
-            difficulty = q.difficulty,
-            options = q.shuffledOptions(),
-            hint = q.hint,
-            imageKey = q.imageKey
-        )
-        val turnOwner = if (state.config.duelMode == DuelMode.DIRECT) "BOTH" else if (index % 2 == 0) "HOST" else "GUEST"
-        pendingDirectAnswers.clear()
-        roundStartMs = System.currentTimeMillis()
-        _mp.update {
-            it.copy(
-                roundIndex = index,
-                activeQuestion = publicPayload,
-                turnOwner = turnOwner,
-                mySubmittedAnswer = null,
-                roundResultReveal = null,
-                explanationReveal = null
-            )
-        }
-        // NOTE: Never leaks correctAnswer prior to round resolution!
-        transport.send(
-            LanMessage(
-                kind = "QUESTION",
-                matchId = state.matchId,
-                roundIndex = index,
-                questionId = q.id,
-                turnOwner = turnOwner,
-                question = publicPayload
-            )
-        )
     }
 
     fun submitMultiplayerAnswer(answer: String) {
         val state = _mp.value
         val q = state.activeQuestion ?: return
-        if (state.mySubmittedAnswer != null) return
+        if (state.mySubmittedAnswer != null || state.roundResultReveal != null) return
         if (state.config.duelMode == DuelMode.TURN_BASED) {
             val myTurn = (state.isHost && state.turnOwner == "HOST") || (!state.isHost && state.turnOwner == "GUEST")
             if (!myTurn) return
         }
-        val elapsed = System.currentTimeMillis() - roundStartMs
+        val elapsed = (System.currentTimeMillis() - roundStartMs).coerceAtLeast(0L)
         _mp.update { it.copy(mySubmittedAnswer = answer) }
 
         if (state.isHost) {
@@ -678,6 +779,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     roundIndex = state.roundIndex,
                     questionId = q.questionId,
                     senderName = profile.value.playerName,
+                    senderAvatarId = settings.value.characterAvatarId,
                     answer = answer,
                     elapsedMs = elapsed
                 )
@@ -686,32 +788,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun handleHostAnswer(playerRole: String, roundIndex: Int, questionId: String, answer: String, elapsedMs: Long) {
-        val state = _mp.value
-        val realQ = state.matchQuestions.getOrNull(roundIndex) ?: return
-        if (realQ.id != questionId) return
-        if (!scoreGuard.acceptSubmission(state.matchId, roundIndex, playerRole)) return
+        try {
+            val state = _mp.value
+            val realQ = state.matchQuestions.getOrNull(roundIndex) ?: return
+            if (realQ.id != questionId) return
+            if (!scoreGuard.acceptSubmission(state.matchId, roundIndex, playerRole)) return
 
-        val correct = QuestionEngine.isAnswerCorrect(realQ, answer)
-        if (state.config.duelMode == DuelMode.TURN_BASED) {
-            val bonus = if (correct) realQ.difficulty.basePoints else 0
-            val newHost = if (playerRole == "HOST") state.hostScore + bonus else state.hostScore
-            val newGuest = if (playerRole == "GUEST") state.guestScore + bonus else state.guestScore
-            resolveHostRound(newHost, newGuest, realQ.correctAnswer, realQ.explanation ?: "")
-        } else {
-            pendingDirectAnswers[playerRole] = answer to elapsedMs
-            if (correct) {
-                val bonus = realQ.difficulty.basePoints
+            val correct = QuestionEngine.isAnswerCorrect(realQ, answer)
+            if (state.config.duelMode == DuelMode.TURN_BASED) {
+                val bonus = if (correct) realQ.difficulty.basePoints else 0
                 val newHost = if (playerRole == "HOST") state.hostScore + bonus else state.hostScore
                 val newGuest = if (playerRole == "GUEST") state.guestScore + bonus else state.guestScore
                 resolveHostRound(newHost, newGuest, realQ.correctAnswer, realQ.explanation ?: "")
-            } else if (pendingDirectAnswers.size >= 2) {
-                resolveHostRound(state.hostScore, state.guestScore, realQ.correctAnswer, realQ.explanation ?: "")
+            } else {
+                pendingDirectAnswers[playerRole] = answer to elapsedMs
+                if (correct) {
+                    val bonus = realQ.difficulty.basePoints
+                    val newHost = if (playerRole == "HOST") state.hostScore + bonus else state.hostScore
+                    val newGuest = if (playerRole == "GUEST") state.guestScore + bonus else state.guestScore
+                    resolveHostRound(newHost, newGuest, realQ.correctAnswer, realQ.explanation ?: "")
+                } else if (pendingDirectAnswers.size >= 2) {
+                    resolveHostRound(state.hostScore, state.guestScore, realQ.correctAnswer, realQ.explanation ?: "")
+                }
             }
+        } catch (_: Exception) {
         }
     }
 
     private fun resolveHostRound(newHost: Int, newGuest: Int, correctAnswer: String, explanation: String) {
         val state = _mp.value
+        val currentRound = state.roundIndex
         _mp.update {
             it.copy(
                 hostScore = newHost,
@@ -724,83 +830,141 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             LanMessage(
                 kind = "ROUND_RESULT",
                 matchId = state.matchId,
-                roundIndex = state.roundIndex,
+                roundIndex = currentRound,
                 hostScore = newHost,
                 guestScore = newGuest,
                 correctAnswerReveal = correctAnswer,
                 explanationReveal = explanation
             )
         )
-        viewModelScope.launch {
-            delay(2200L)
-            sendNextMultiplayerRound(state.roundIndex + 1)
+        roundAdvanceJob?.cancel()
+        roundAdvanceJob = viewModelScope.launch {
+            delay(2100L)
+            if (_mp.value.activeQuestion != null && _mp.value.roundIndex == currentRound) {
+                sendNextMultiplayerRound(currentRound + 1)
+            }
         }
     }
 
     private fun handleLanMessage(msg: LanMessage) {
-        when (msg.kind) {
-            "HELLO", "RECONNECT" -> {
-                _mp.update { it.copy(opponentName = msg.senderName.ifEmpty { "الصديق" }) }
-                if (_mp.value.isHost) {
-                    transport.send(LanMessage(kind = "WELCOME", matchId = _mp.value.matchId, senderName = profile.value.playerName))
+        try {
+            when (msg.kind) {
+                "HELLO", "RECONNECT" -> {
+                    _mp.update {
+                        it.copy(
+                            opponentName = msg.senderName.ifEmpty { "الصديق" },
+                            opponentAvatarId = msg.senderAvatarId.ifEmpty { "avatar_3d_explorer" },
+                            matchError = null
+                        )
+                    }
+                    if (_mp.value.isHost) {
+                        transport.send(
+                            LanMessage(
+                                kind = "WELCOME",
+                                matchId = _mp.value.matchId,
+                                senderName = profile.value.playerName,
+                                senderAvatarId = settings.value.characterAvatarId
+                            )
+                        )
+                    }
                 }
-            }
-            "WELCOME" -> _mp.update { it.copy(opponentName = msg.senderName.ifEmpty { "المضيف" }) }
-            "CONFIG" -> msg.config?.let { cfg -> _mp.update { it.copy(config = cfg, matchId = msg.matchId) } }
-            "QUESTION" -> {
-                roundStartMs = System.currentTimeMillis()
-                _mp.update {
+                "WELCOME" -> _mp.update {
                     it.copy(
-                        matchId = msg.matchId,
-                        roundIndex = msg.roundIndex,
-                        activeQuestion = msg.question,
-                        turnOwner = msg.turnOwner,
-                        mySubmittedAnswer = null,
-                        roundResultReveal = null,
-                        explanationReveal = null
+                        opponentName = msg.senderName.ifEmpty { "المضيف" },
+                        opponentAvatarId = msg.senderAvatarId.ifEmpty { "avatar_3d_explorer" },
+                        matchError = null
                     )
                 }
-            }
-            "ANSWER" -> if (_mp.value.isHost) {
-                handleHostAnswer("GUEST", msg.roundIndex, msg.questionId, msg.answer, msg.elapsedMs)
-            }
-            "ROUND_RESULT" -> _mp.update {
-                it.copy(
-                    hostScore = msg.hostScore,
-                    guestScore = msg.guestScore,
-                    roundResultReveal = msg.correctAnswerReveal,
-                    explanationReveal = msg.explanationReveal
-                )
-            }
-            "MATCH_END" -> {
-                _mp.update {
+                "CONFIG" -> msg.config?.let { cfg -> _mp.update { it.copy(config = cfg, matchId = msg.matchId) } }
+                "QUESTION" -> {
+                    val incomingQ = msg.question ?: return
+                    roundStartMs = System.currentTimeMillis()
+                    _mp.update {
+                        it.copy(
+                            matchId = msg.matchId,
+                            roundIndex = msg.roundIndex,
+                            activeQuestion = incomingQ,
+                            turnOwner = msg.turnOwner,
+                            mySubmittedAnswer = null,
+                            roundResultReveal = null,
+                            explanationReveal = null,
+                            winnerName = null,
+                            matchError = null
+                        )
+                    }
+                }
+                "ANSWER" -> if (_mp.value.isHost) {
+                    handleHostAnswer("GUEST", msg.roundIndex, msg.questionId, msg.answer, msg.elapsedMs)
+                }
+                "ROUND_RESULT" -> _mp.update {
                     it.copy(
                         hostScore = msg.hostScore,
                         guestScore = msg.guestScore,
-                        winnerName = msg.winnerName,
-                        activeQuestion = null
+                        roundResultReveal = msg.correctAnswerReveal,
+                        explanationReveal = msg.explanationReveal
                     )
                 }
-                viewModelScope.launch {
-                    val won = msg.guestScore >= msg.hostScore
-                    gameRepo.recordMatchResult("HOTSPOT", msg.guestScore, msg.hostScore, won, msg.guestScore / 100, 0, 0)
+                "MATCH_END" -> {
+                    _mp.update {
+                        it.copy(
+                            hostScore = msg.hostScore,
+                            guestScore = msg.guestScore,
+                            winnerName = msg.winnerName,
+                            activeQuestion = null
+                        )
+                    }
+                    viewModelScope.launch {
+                        runCatching {
+                            val won = msg.guestScore >= msg.hostScore
+                            gameRepo.recordMatchResult("HOTSPOT", msg.guestScore, msg.hostScore, won, msg.guestScore / 100, 0, 0)
+                        }
+                    }
+                }
+                "BYE" -> {
+                    _mp.update {
+                        it.copy(
+                            activeQuestion = null,
+                            matchError = "غادر صديقك الغرفة."
+                        )
+                    }
                 }
             }
+        } catch (_: Exception) {
+            _mp.update { it.copy(matchError = "وصلت رسالة غير مكتملة وتم تجاوزها بأمان.") }
         }
     }
 
     fun disconnectMultiplayer() {
+        stopAutoDiscovery()
+        discoveryBeaconJob?.cancel()
+        discoveryBeaconJob = null
+        roundAdvanceJob?.cancel()
+        roundAdvanceJob = null
+        runCatching { transport.send(LanMessage(kind = "BYE", matchId = _mp.value.matchId)) }
         discovery.releaseAll()
         transport.close()
-        _mp.update { it.copy(activeQuestion = null, winnerName = null, roundResultReveal = null) }
+        _mp.update {
+            it.copy(
+                activeQuestion = null,
+                winnerName = null,
+                roundResultReveal = null,
+                matchError = null,
+                isScanning = false,
+                opponentName = ""
+            )
+        }
     }
 
     override fun onCleared() {
         timerJob?.cancel()
         aiJob?.cancel()
         praiseJob?.cancel()
+        discoveryBeaconJob?.cancel()
+        autoScanJob?.cancel()
+        roundAdvanceJob?.cancel()
         discovery.releaseAll()
         transport.close()
         super.onCleared()
     }
 }
+

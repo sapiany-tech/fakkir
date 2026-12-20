@@ -32,9 +32,9 @@ export const ANDROID_PROJECT_FILES: ProjectFileEntry[] = [
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/domain/AiOpponentEngine.kt', layer: 'المحركات', summaryAr: 'خصم كمبيوتر بـ 4 مستويات مستقلة ودقة وسرعة تفكير واقعية' },
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/domain/JsonQuestionValidator.kt', layer: 'المحركات', summaryAr: 'التحقق الصارم من حزم الأسئلة المستوردة ومنع التكرار والحقن' },
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/domain/GameAudioManager.kt', layer: 'المحركات', summaryAr: 'مؤثرات صوتية واهتزاز محلي يحترم إعدادات اللاعب' },
-  { path: 'android/app/src/main/java/com/alsabyani/fakkir/multiplayer/LanProtocol.kt', layer: 'الشبكة المحلية', summaryAr: 'بروتوكول JSON متزامن، لا يكشف الإجابة الصحيحة، ويمنع احتساب النقاط المكرر' },
-  { path: 'android/app/src/main/java/com/alsabyani/fakkir/multiplayer/LanDiscoveryManager.kt', layer: 'الشبكة المحلية', summaryAr: 'اكتشاف المضيف عبر NSD/mDNS وUDP Broadcast وقراءة عنوان IP المحلي' },
-  { path: 'android/app/src/main/java/com/alsabyani/fakkir/multiplayer/TcpMultiplayerTransport.kt', layer: 'الشبكة المحلية', summaryAr: 'اتصال TCP محلي مباشر مع مهلة إعادة اتصال 20 ثانية' },
+  { path: 'android/app/src/main/java/com/alsabyani/fakkir/multiplayer/LanProtocol.kt', layer: 'الشبكة المحلية', summaryAr: 'بروتوكول JSON متزامن مع هوية الشخصية ورسائل PROBE/BEACON/BYE ومنع احتساب النقاط المكرر' },
+  { path: 'android/app/src/main/java/com/alsabyani/fakkir/multiplayer/LanDiscoveryManager.kt', layer: 'الشبكة المحلية', summaryAr: 'اكتشاف تلقائي رباعي الطبقات (بوابة Hotspot + بث UDP + NSD بـ MulticastLock + مسح /24)' },
+  { path: 'android/app/src/main/java/com/alsabyani/fakkir/multiplayer/TcpMultiplayerTransport.kt', layer: 'الشبكة المحلية', summaryAr: 'نقل TCP متسلسل بقناة FIFO مع عزل فحص الغرف ونبض PING ومنع الانهيار عند بدء المباراة' },
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/ui/components/FakkirBrand.kt', layer: 'واجهات Compose', summaryAr: 'شعار فَكِّر Vector وبوصلة المعرفة الأسطرلابية المتحركة (بديلاً عن الروبوت)' },
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/ui/components/PlayerAvatarImage.kt', layer: 'واجهات Compose', summaryAr: 'عرض الشخصيات ثلاثية الأبعاد (ربط R.drawable آمن) وشريط الثناء التلقائي' },
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/ui/components/QuestionImageCard.kt', layer: 'واجهات Compose', summaryAr: 'عرض الصور والمعالم المحلية مع ربط R.drawable آمن وميزة التكبير بملء الشاشة' },
@@ -51,13 +51,13 @@ export const ANDROID_PROJECT_FILES: ProjectFileEntry[] = [
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/ui/screens/AdventureMapScreen.kt', layer: 'واجهات Compose', summaryAr: 'خريطة المراحل 2.5D بمؤشر بوصلة المعرفة وموجات التحديد الذهبية المتوسعة' },
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/ui/screens/QuizScreen.kt', layer: 'واجهات Compose', summaryAr: 'خيارات نقر سريعة لجميع الأسئلة (دون إدخال يدوي مزعج) وشريط الثناء التلقائي' },
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/ui/screens/AiSelectScreen.kt', layer: 'واجهات Compose', summaryAr: 'شاشة اختيار مستوى الكمبيوتر (مبتدئ، متوسط، محترف، أسطوري)' },
-  { path: 'android/app/src/main/java/com/alsabyani/fakkir/ui/screens/MultiplayerScreen.kt', layer: 'واجهات Compose', summaryAr: 'ردهة ومباريات Hotspot بالمواجهة المباشرة والتناوب مع عرض الصور البصرية' },
+  { path: 'android/app/src/main/java/com/alsabyani/fakkir/ui/screens/MultiplayerScreen.kt', layer: 'واجهات Compose', summaryAr: 'ردهة Hotspot بسيطة بلمسة واحدة تعرض اسم وشخصية الصديق تلقائياً دون إدخال IP إجباري' },
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/ui/screens/SecondaryScreens.kt', layer: 'واجهات Compose', summaryAr: 'الإعدادات (تعديل الاسم والعمر والشخصية) والمكافآت والإنجازات وعن اللعبة' },
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/ui/navigation/FakkirNavHost.kt', layer: 'واجهات Compose', summaryAr: 'شجرة التنقل مع ترحيب أول مرة وانتقالات RTL سلسة تحترم تقليل الحركة' },
   { path: 'android/app/src/main/java/com/alsabyani/fakkir/ui/viewmodel/MainViewModel.kt', layer: 'واجهات Compose', summaryAr: 'إدارة الحالة والتصفية العمرية وشريط التشجيع التلقائي والربط المحلي' },
   { path: 'android/app/src/test/java/com/alsabyani/fakkir/StageEngineTest.kt', layer: 'الاختبارات', summaryAr: 'اختبارات المراحل الـ 1000–5000 والصعوبة والنجوم والمحطات' },
   { path: 'android/app/src/test/java/com/alsabyani/fakkir/QuestionEngineTest.kt', layer: 'الاختبارات', summaryAr: 'اختبارات خلط الأقسام والتطبيع العربي والمساعدات واستيراد JSON' },
-  { path: 'android/app/src/test/java/com/alsabyani/fakkir/AiAndMultiplayerTest.kt', layer: 'الاختبارات', summaryAr: 'اختبارات واقعية الذكاء الاصطناعي وبروتوكول الشبكة ومنع التكرار' },
+  { path: 'android/app/src/test/java/com/alsabyani/fakkir/AiAndMultiplayerTest.kt', layer: 'الاختبارات', summaryAr: 'اختبارات الذكاء الاصطناعي وبروتوكول Hotspot واكتشاف الغرف (PROBE/UDP) ومنع التكرار' },
   { path: 'android/app/src/test/java/com/alsabyani/fakkir/QuestionImageCoverageTest.kt', layer: 'الاختبارات', summaryAr: 'اختبار يتحقق من وجود ملف صورة حقيقي لكل سؤال بصري داخل المشروع' }
 ];
 
