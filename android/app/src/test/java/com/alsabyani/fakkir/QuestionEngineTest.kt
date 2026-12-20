@@ -64,4 +64,45 @@ class QuestionEngineTest {
         assertEquals(1, report.accepted.size)
         assertEquals(1, report.duplicateCount)
     }
+
+    @Test
+    fun matchesArabicAnswerWithOrWithoutDefiniteArticle() {
+        val yenQuestion = Question(
+            "Y1",
+            "ما العملة الرسمية لليابان؟",
+            QuestionCategory.GEOGRAPHY,
+            QuestionType.MULTIPLE_CHOICE,
+            Difficulty.EASY,
+            "الين",
+            listOf("الوون", "اليوان", "البيزو")
+        )
+        assertTrue(QuestionEngine.isAnswerCorrect(yenQuestion, "الين"))
+        assertTrue(QuestionEngine.isAnswerCorrect(yenQuestion, "ين"))
+        assertFalse(QuestionEngine.isAnswerCorrect(yenQuestion, "الوون"))
+    }
+
+    @Test
+    fun kidsAgeGroupFiltersOutHardAndExpertQuestions() {
+        val mixedPool = listOf(
+            sample[0],
+            Question("H1", "سؤال صعب؟", QuestionCategory.HISTORY, QuestionType.MULTIPLE_CHOICE, Difficulty.HARD, "ج", listOf("أ", "ب", "د")),
+            Question("E1", "سؤال محترف؟", QuestionCategory.SCIENCE, QuestionType.MULTIPLE_CHOICE, Difficulty.EXPERT, "ج", listOf("أ", "ب", "د"))
+        )
+        val picked = QuestionEngine.pickMixedQuestions(
+            pool = mixedPool,
+            count = 1,
+            targetDifficulty = Difficulty.EXPERT,
+            recentlyUsedIds = emptyList(),
+            ageGroup = com.alsabyani.fakkir.data.model.AgeGroup.KIDS
+        )
+        assertEquals(1, picked.size)
+        assertEquals(Difficulty.EASY, picked.first().difficulty)
+    }
+
+    @Test
+    fun praiseMessageIncludesPlayerName() {
+        val msg = com.alsabyani.fakkir.data.model.PraiseMessages.forStageResult("محمد", 1, 3)
+        assertTrue(msg.contains("محمد"))
+    }
 }
+

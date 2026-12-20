@@ -13,6 +13,7 @@ import com.alsabyani.fakkir.data.model.AvatarOption
 import com.alsabyani.fakkir.data.model.Difficulty
 import com.alsabyani.fakkir.data.model.GameMode
 import com.alsabyani.fakkir.data.model.LifelineType
+import com.alsabyani.fakkir.data.model.PraiseMessages
 import com.alsabyani.fakkir.data.model.Question
 import com.alsabyani.fakkir.data.prefs.GameSettings
 import com.alsabyani.fakkir.domain.AiOpponentEngine
@@ -126,8 +127,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _importMessage = MutableStateFlow<String?>(null)
     val importMessage: StateFlow<String?> = _importMessage.asStateFlow()
 
+    private val _settingsLoaded = MutableStateFlow(false)
+    val settingsLoaded: StateFlow<Boolean> = _settingsLoaded.asStateFlow()
+
+    private val _praiseBanner = MutableStateFlow<String?>(null)
+    val praiseBanner: StateFlow<String?> = _praiseBanner.asStateFlow()
+
     private var timerJob: Job? = null
     private var aiJob: Job? = null
+    private var praiseJob: Job? = null
     private var roundStartMs: Long = 0L
     private val pendingDirectAnswers = mutableMapOf<String, Pair<String, Long>>()
 
@@ -137,6 +145,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            settingsStore.settingsFlow.collect {
+                _settingsLoaded.value = true
+            }
+        }
+        viewModelScope.launch {
             questionRepo.ensureSeedLoaded()
             gameRepo.ensureProfileExists()
         }
@@ -145,7 +158,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startStage(stageNumber: Int) {
         viewModelScope.launch {
             val diff = StageEngine.difficultyForStage(stageNumber)
-            val qs = questionRepo.loadMixedQuestions(StageEngine.DEFAULT_QUESTIONS_PER_STAGE, diff)
+            val ageGroup = settings.value.ageGroup
+            val qs = questionRepo.loadMixedQuestions(StageEngine.DEFAULT_QUESTIONS_PER_STAGE, diff, ageGroup = ageGroup)
             launchQuiz(GameMode.STAGE_JOURNEY, qs, stageNumber = stageNumber)
         }
     }
@@ -158,21 +172,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 AiDifficulty.PRO -> Difficulty.HARD
                 AiDifficulty.LEGENDARY -> Difficulty.EXPERT
             }
-            val qs = questionRepo.loadMixedQuestions(7, diff)
+            val qs = questionRepo.loadMixedQuestions(7, diff, ageGroup = settings.value.ageGroup)
             launchQuiz(GameMode.VS_AI, qs, aiDifficulty = aiDifficulty)
         }
     }
 
     fun startSurvival() {
         viewModelScope.launch {
-            val qs = questionRepo.loadMixedQuestions(60, null)
+            val qs = questionRepo.loadMixedQuestions(60, null, ageGroup = settings.value.ageGroup)
             launchQuiz(GameMode.SURVIVAL, qs)
         }
     }
 
     fun startMinuteChallenge() {
         viewModelScope.launch {
-            val qs = questionRepo.loadMixedQuestions(45, Difficulty.EASY)
+            val qs = questionRepo.loadMixedQuestions(45, Difficulty.EASY, ageGroup = settings.value.ageGroup)
             launchQuiz(GameMode.MINUTE_CHALLENGE, qs)
         }
     }
@@ -406,10 +420,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 else -> {}
             }
             _quiz.update { it.copy(isFinished = true, earnedStars = stars) }
+            if (state.mode == GameMode.STAGE_JOURNEY && settings.value.showPraiseBanner) {
+                val msg = PraiseMessages.forStageResult(
+                    playerName = profile.value.playerName,
+                    stageNumber = state.stageNumber,
+                    earnedStars = stars
+                )
+                triggerPraiseBanner(msg)
+            }
         }
     }
 
+    fun triggerPraiseBanner(message: String) {
+        praiseJob?.cancel()
+        _praiseBanner.value = message
+        praiseJob = viewModelScope.launch {
+            delay(4200L)
+            _praiseBanner.value = null
+        }
+    }
+
+    fun dismissPraiseBanner() {
+        praiseJob?.cancel()
+        _praiseBanner.value = null
+    }
+
     // ---- Profile, Achievements, Settings, Offline JSON Pack Import ----
+
+    fun completeOnboarding(name: String, age: Int, avatarId: String) {
+        viewModelScope.launch {
+            val cleanName = name.trim().take(24).ifEmpty { "بطل فَكِّر" }
+            gameRepo.updatePlayerName(cleanName)
+            settingsStore.update {
+                it.copy(
+                    onboardingCompleted = true,
+                    playerAge = age.coerceIn(6, 99),
+                    characterAvatarId = avatarId
+                )
+            }
+            triggerPraiseBanner("أهلاً بك يا $cleanName! رحلة التحدي والذكاء تبدأ الآن.")
+        }
+    }
+
+    fun updatePlayerProfile(name: String, age: Int, avatarId: String) {
+        viewModelScope.launch {
+            val cleanName = name.trim().take(24).ifEmpty { "بطل فَكِّر" }
+            gameRepo.updatePlayerName(cleanName)
+            settingsStore.update {
+                it.copy(
+                    playerAge = age.coerceIn(6, 99),
+                    characterAvatarId = avatarId
+                )
+            }
+            triggerPraiseBanner("تم تحديث ملفك يا $cleanName بنجاح.")
+        }
+    }
 
     fun claimAchievement(item: AchievementItem) {
         viewModelScope.launch {
@@ -733,6 +798,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         timerJob?.cancel()
         aiJob?.cancel()
+        praiseJob?.cancel()
         discovery.releaseAll()
         transport.close()
         super.onCleared()

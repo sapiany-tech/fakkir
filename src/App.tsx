@@ -45,6 +45,13 @@ const QUESTION_PHOTO_PATHS: Record<string, string> = {
   animal_blue_whale: '/src/assets/images/animal_blue_whale_1797804062871.jpg'
 };
 
+const AVATARS_3D_PREVIEW = [
+  { id: 'avatar_3d_explorer', title: 'المستكشف', note: 'روح المغامرة', src: '/src/assets/images/avatar_3d_explorer_1797804963779.jpg' },
+  { id: 'avatar_3d_scholar', title: 'الباحثة', note: 'روح المعرفة', src: '/src/assets/images/avatar_3d_scholar_1797804963601.jpg' },
+  { id: 'avatar_3d_thinker', title: 'المفكر الصغير', note: 'مناسب للأطفال', src: '/src/assets/images/avatar_3d_thinker_1797804965657.jpg' },
+  { id: 'avatar_3d_strategist', title: 'الحكيم', note: 'هدوء وثقة', src: '/src/assets/images/avatar_3d_strategist_1797804965450.jpg' }
+];
+
 function QuestionVisual({ imageKey, alt }: { imageKey: string; alt: string }) {
   const photo = QUESTION_PHOTO_PATHS[imageKey];
   if (photo) {
@@ -165,11 +172,11 @@ export default function App() {
   const layers: LayerFilter[] = ['الكل', 'GitHub Actions', 'Gradle', 'قاعدة البيانات', 'المحركات', 'الشبكة المحلية', 'واجهات Compose', 'الموارد', 'الاختبارات'];
 
   return (
-    <div dir="rtl" className="min-h-screen bg-[#0B1026] text-[#F1F3FA]">
+    <div dir="rtl" className="min-h-screen bg-[#0D1426] text-[#EDF1F7]">
       {/* Strict 3-Zone Top Bar */}
-      <header className="sticky top-0 z-20 border-b border-[#D4AF37]/15 bg-[#0B1026]/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-20 border-b border-[#CFAF5C]/15 bg-[#0D1426]/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-4">
-          <a href="#top" className="text-xl font-extrabold tracking-tight text-[#F4D35E] whitespace-nowrap shrink-0">
+          <a href="#top" className="text-xl font-extrabold tracking-tight text-[#E6CC7E] whitespace-nowrap shrink-0">
             فَكِّر – FAKKIR
           </a>
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#B3BDD8]">
@@ -275,6 +282,46 @@ export default function App() {
             <p className="text-xs text-[#B3BDD8]">ملفات المشروع الموثّقة</p>
             <p className="text-2xl font-bold text-[#60A5FA] tabular-nums mt-1">{stats.filesCount}</p>
             <p className="text-xs text-[#8E9BBF] mt-1">Kotlin · Compose · Room · Tests · CI</p>
+          </div>
+        </section>
+
+        {/* Calm Showcase: 3D Player Characters, Age Adaptation & Zero Manual Typing */}
+        <section className="rounded-2xl border border-[#CFAF5C]/20 bg-[#131D33] p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#E6CC7E]">شخصيات ثلاثية الأبعاد وتجربة مخصّصة حسب العمر</h2>
+              <p className="text-xs text-[#9BA8C2] mt-1">
+                عند أول تشغيل يختار اللاعب اسمه وعمره وشخصيته (قابلة للتعديل في الإعدادات)، وتُلغى أسئلة الإدخال اليدوي المربكة لصالح خيارات نقر فورية.
+              </p>
+            </div>
+            <span className="text-xs text-[#E6CC7E] font-medium">
+              0 أسئلة إدخال يدوي · 82 سؤالاً مبسّطاً للأطفال
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {AVATARS_3D_PREVIEW.map((av) => (
+              <div
+                key={av.id}
+                className="rounded-xl border border-[#CFAF5C]/20 bg-[#0D1426] p-3 text-center space-y-2"
+              >
+                <div className="overflow-hidden rounded-lg border border-[#CFAF5C]/25 aspect-square bg-[#131D33]">
+                  <img
+                    src={av.src}
+                    alt={av.title}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-[#EDF1F7]">{av.title}</p>
+                  <p className="text-xs text-[#9BA8C2]">{av.note}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="border-t border-[#CFAF5C]/15 pt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#B3BDD8]">
+            <span>الفئات العمرية: أطفال (6–12 سنة) · شباب (13–17 سنة) · كبار (18+ سنة)</span>
+            <span className="text-[#E6CC7E]">شريط ثناء وتحفيز تلقائي باسم اللاعب يختفي بعد ثوانٍ</span>
           </div>
         </section>
 

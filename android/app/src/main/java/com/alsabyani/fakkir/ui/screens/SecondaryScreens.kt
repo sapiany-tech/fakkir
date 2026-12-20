@@ -49,16 +49,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.alsabyani.fakkir.data.db.PlayerProfileEntity
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import com.alsabyani.fakkir.data.model.AchievementItem
+import com.alsabyani.fakkir.data.model.AgeGroup
 import com.alsabyani.fakkir.data.model.AvatarOption
+import com.alsabyani.fakkir.data.model.CHARACTER_AVATARS_3D
 import com.alsabyani.fakkir.data.model.DEFAULT_AVATARS
 import com.alsabyani.fakkir.data.prefs.GameSettings
 import com.alsabyani.fakkir.ui.components.FakkirLogo
 import com.alsabyani.fakkir.ui.components.FakkirTopBar
 import com.alsabyani.fakkir.ui.components.GoldPrimaryButton
 import com.alsabyani.fakkir.ui.components.LuxuryCard
+import com.alsabyani.fakkir.ui.components.PlayerAvatarBadge
 import com.alsabyani.fakkir.ui.components.SecondaryActionButton
 import com.alsabyani.fakkir.ui.components.StatInlineItem
+import com.alsabyani.fakkir.ui.components.resolveCharacterAvatarRes
 import com.alsabyani.fakkir.ui.theme.CrimsonError
 import com.alsabyani.fakkir.ui.theme.ElectricBlue
 import com.alsabyani.fakkir.ui.theme.EmeraldSuccess
@@ -172,6 +185,8 @@ fun AchievementsScreen(
 @Composable
 fun ProfileScreen(
     profile: PlayerProfileEntity,
+    avatarId: String,
+    ageGroup: AgeGroup,
     questionCount: Int,
     importMessage: String?,
     onSaveName: (String) -> Unit,
@@ -198,6 +213,17 @@ fun ProfileScreen(
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 LuxuryCard(borderColor = LuxuryGold.copy(alpha = 0.5f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                    ) {
+                        PlayerAvatarBadge(avatarId = avatarId, size = 60.dp, borderWidth = 1.5.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(profile.playerName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("الفئة العمرية: ${ageGroup.labelAr} (${ageGroup.rangeAr})", style = MaterialTheme.typography.bodyMedium, color = GoldLight)
+                        }
+                    }
                     OutlinedTextField(
                         value = nameDraft,
                         onValueChange = { nameDraft = it },
@@ -264,7 +290,9 @@ fun ProfileScreen(
 
 @Composable
 fun SettingsScreen(
+    playerName: String,
     settings: GameSettings,
+    onSavePlayerProfile: (name: String, age: Int, avatarId: String) -> Unit,
     onUpdate: ((GameSettings) -> GameSettings) -> Unit,
     onResetSettings: () -> Unit,
     onClearPlayerData: () -> Unit,
@@ -272,15 +300,108 @@ fun SettingsScreen(
 ) {
     var showPrivacy by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var nameDraft by remember(playerName) { mutableStateOf(playerName) }
+    var ageDraft by remember(settings.playerAge) { mutableIntStateOf(settings.playerAge.coerceIn(6, 80)) }
+    var avatarDraft by remember(settings.characterAvatarId) { mutableStateOf(settings.characterAvatarId) }
+    val draftAgeGroup = AgeGroup.fromAge(ageDraft)
 
     Column(modifier = Modifier.fillMaxSize().background(NavyDeep)) {
         FakkirTopBar(title = "الإعدادات", onBack = onBack)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Editable player name, age (question difficulty adaptation), and 3D character
+            item {
+                LuxuryCard(borderColor = LuxuryGold.copy(alpha = 0.45f)) {
+                    Text(
+                        text = "ملف اللاعب والشخصية ثلاثية الأبعاد",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = GoldLight
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = nameDraft,
+                        onValueChange = { if (it.length <= 24) nameDraft = it },
+                        label = { Text("اسم اللاعب") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = LuxuryGold,
+                            unfocusedBorderColor = HairlineBorder,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary
+                        )
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("العمر: $ageDraft سنة", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Text("الفئة: ${draftAgeGroup.labelAr}", style = MaterialTheme.typography.bodyMedium, color = GoldLight)
+                    }
+                    Slider(
+                        value = ageDraft.toFloat(),
+                        onValueChange = { ageDraft = it.toInt().coerceIn(6, 80) },
+                        valueRange = 6f..80f
+                    )
+                    Text(draftAgeGroup.descriptionAr, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                    Spacer(Modifier.height(12.dp))
+                    Text("اختر شخصيتك", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CHARACTER_AVATARS_3D.forEach { avatar ->
+                            val selected = avatarDraft == avatar.id
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { avatarDraft = avatar.id },
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .aspectRatio(1f)
+                                        .clip(CircleShape)
+                                        .border(
+                                            width = if (selected) 2.5.dp else 1.dp,
+                                            color = if (selected) LuxuryGold else HairlineBorder,
+                                            shape = CircleShape
+                                        )
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = resolveCharacterAvatarRes(avatar.id)),
+                                        contentDescription = avatar.titleAr,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = avatar.titleAr,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (selected) GoldLight else TextSecondary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    GoldPrimaryButton(
+                        text = "حفظ تعديلات اللاعب",
+                        onClick = { onSavePlayerProfile(nameDraft, ageDraft, avatarDraft) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
             item {
                 LuxuryCard {
                     ToggleRow("الموسيقى التصويرية", settings.musicEnabled) { checked -> onUpdate { it.copy(musicEnabled = checked) } }
                     ToggleRow("المؤثرات الصوتية", settings.sfxEnabled) { checked -> onUpdate { it.copy(sfxEnabled = checked) } }
                     ToggleRow("الاهتزاز التفاعلي", settings.vibrationEnabled) { checked -> onUpdate { it.copy(vibrationEnabled = checked) } }
+                    ToggleRow("رسائل التشجيع والثناء التلقائية", settings.showPraiseBanner) { checked -> onUpdate { it.copy(showPraiseBanner = checked) } }
                     ToggleRow("تخفيف المؤثرات البصرية", settings.reduceEffects) { checked -> onUpdate { it.copy(reduceEffects = checked) } }
                     ToggleRow("تقليل الحركة", settings.reduceMotion) { checked -> onUpdate { it.copy(reduceMotion = checked) } }
                     Spacer(Modifier.height(8.dp))

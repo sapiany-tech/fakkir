@@ -1,5 +1,6 @@
 package com.alsabyani.fakkir.domain
 
+import com.alsabyani.fakkir.data.model.AgeGroup
 import com.alsabyani.fakkir.data.model.Difficulty
 import com.alsabyani.fakkir.data.model.LifelineType
 import com.alsabyani.fakkir.data.model.Question
@@ -9,22 +10,52 @@ import com.alsabyani.fakkir.data.model.QuestionType
 object QuestionEngine {
 
     /**
+     * Evaluates whether a question difficulty is appropriate for the player's age bracket.
+     */
+    fun isQuestionSuitableForAge(question: Question, ageGroup: AgeGroup): Boolean {
+        return when (ageGroup) {
+            AgeGroup.KIDS -> question.difficulty == Difficulty.EASY
+            AgeGroup.YOUTH -> question.difficulty in setOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD)
+            AgeGroup.ADULTS -> true
+        }
+    }
+
+    /**
      * Selects a balanced, diverse set of questions mixing categories while prioritizing
-     * unseen questions and matching the requested difficulty tier.
+     * unseen questions, respecting the player's age group, and matching the requested difficulty tier.
      */
     fun pickMixedQuestions(
         pool: List<Question>,
         count: Int,
         targetDifficulty: Difficulty?,
         recentlyUsedIds: List<String>,
-        allowedCategories: Set<QuestionCategory>? = null
+        allowedCategories: Set<QuestionCategory>? = null,
+        ageGroup: AgeGroup? = null
     ): List<Question> {
         if (pool.isEmpty() || count <= 0) return emptyList()
 
-        val filtered = if (!allowedCategories.isNullOrEmpty()) {
-            pool.filter { it.category in allowedCategories }.ifEmpty { pool }
+        val ageFiltered = if (ageGroup != null) {
+            val strict = pool.filter { isQuestionSuitableForAge(it, ageGroup) }
+            if (strict.size >= count) strict
+            else when (ageGroup) {
+                AgeGroup.KIDS -> pool.filter { it.difficulty in setOf(Difficulty.EASY, Difficulty.MEDIUM) }.ifEmpty { pool }
+                AgeGroup.YOUTH -> pool.filter { it.difficulty != Difficulty.LEGENDARY }.ifEmpty { pool }
+                AgeGroup.ADULTS -> pool
+            }
         } else {
             pool
+        }
+
+        val effectiveTarget = when (ageGroup) {
+            AgeGroup.KIDS -> Difficulty.EASY
+            AgeGroup.YOUTH -> if (targetDifficulty in setOf(Difficulty.EXPERT, Difficulty.LEGENDARY)) Difficulty.HARD else targetDifficulty
+            else -> targetDifficulty
+        }
+
+        val filtered = if (!allowedCategories.isNullOrEmpty()) {
+            ageFiltered.filter { it.category in allowedCategories }.ifEmpty { ageFiltered }
+        } else {
+            ageFiltered
         }
 
         val usedRank = recentlyUsedIds.withIndex().associate { (idx, id) -> id to (idx + 1) }
@@ -33,8 +64,8 @@ object QuestionEngine {
             compareBy<Question>(
                 { usedRank[it.id] ?: 0 },
                 {
-                    if (targetDifficulty == null) 0
-                    else kotlin.math.abs(it.difficulty.levelWeight - targetDifficulty.levelWeight)
+                    if (effectiveTarget == null) 0
+                    else kotlin.math.abs(it.difficulty.levelWeight - effectiveTarget.levelWeight)
                 }
             ).thenBy { kotlin.random.Random.nextInt() }
         )
@@ -77,7 +108,7 @@ object QuestionEngine {
 
     fun normalizeArabicAnswer(input: String): String {
         return input.trim()
-            .replace(Regex("[\u064B-\u065F\u0670]"), "") // Remove tashkeel
+            .replace(Regex("[\u064B-\u065F\u0670\u0640]"), "") // Remove tashkeel and tatweel
             .replace('أ', 'ا')
             .replace('إ', 'ا')
             .replace('آ', 'ا')
@@ -87,8 +118,19 @@ object QuestionEngine {
             .lowercase()
     }
 
+    private fun stripDefiniteArticle(normalized: String): String {
+        return if (normalized.startsWith("ال") && normalized.length > 3) {
+            normalized.removePrefix("ال").trim()
+        } else {
+            normalized
+        }
+    }
+
     fun isAnswerCorrect(question: Question, submitted: String): Boolean {
-        return normalizeArabicAnswer(submitted) == normalizeArabicAnswer(question.correctAnswer)
+        val a = normalizeArabicAnswer(submitted)
+        val b = normalizeArabicAnswer(question.correctAnswer)
+        if (a == b) return true
+        return a.isNotEmpty() && stripDefiniteArticle(a) == stripDefiniteArticle(b)
     }
 
     fun revealFirstLetterHint(correctAnswer: String): String {
@@ -99,3 +141,4 @@ object QuestionEngine {
         return "$first$masked"
     }
 }
+

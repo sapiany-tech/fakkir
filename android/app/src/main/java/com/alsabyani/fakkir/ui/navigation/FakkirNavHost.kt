@@ -22,10 +22,16 @@ import com.alsabyani.fakkir.ui.screens.AdventureMapScreen
 import com.alsabyani.fakkir.ui.screens.AiSelectScreen
 import com.alsabyani.fakkir.ui.screens.HomeScreen
 import com.alsabyani.fakkir.ui.screens.MultiplayerScreen
+import com.alsabyani.fakkir.ui.screens.OnboardingScreen
 import com.alsabyani.fakkir.ui.screens.ProfileScreen
 import com.alsabyani.fakkir.ui.screens.QuizScreen
 import com.alsabyani.fakkir.ui.screens.RewardsScreen
 import com.alsabyani.fakkir.ui.screens.SettingsScreen
+import com.alsabyani.fakkir.ui.theme.NavyDeep
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import com.alsabyani.fakkir.ui.viewmodel.MainViewModel
 
 sealed class Screen(val route: String) {
@@ -54,6 +60,25 @@ fun FakkirNavHost(vm: MainViewModel = viewModel()) {
     val connStatus by vm.connectionStatus.collectAsStateWithLifecycle()
     val connDetail by vm.connectionDetail.collectAsStateWithLifecycle()
     val importMessage by vm.importMessage.collectAsStateWithLifecycle()
+    val settingsLoaded by vm.settingsLoaded.collectAsStateWithLifecycle()
+    val praiseBanner by vm.praiseBanner.collectAsStateWithLifecycle()
+
+    if (!settingsLoaded) {
+        Box(modifier = Modifier.fillMaxSize().background(NavyDeep))
+        return
+    }
+
+    if (!settings.onboardingCompleted) {
+        OnboardingScreen(
+            initialName = profile.playerName,
+            initialAge = settings.playerAge,
+            initialAvatarId = settings.characterAvatarId,
+            onComplete = { name, age, avatarId ->
+                vm.completeOnboarding(name, age, avatarId)
+            }
+        )
+        return
+    }
 
     NavHost(
         navController = navController,
@@ -78,6 +103,9 @@ fun FakkirNavHost(vm: MainViewModel = viewModel()) {
         composable(Screen.Home.route) {
             HomeScreen(
                 profile = profile,
+                avatarId = settings.characterAvatarId,
+                ageGroup = settings.ageGroup,
+                praiseMessage = praiseBanner,
                 actualQuestionCount = questionCount,
                 reduceMotion = settings.reduceMotion,
                 onOpenMap = { navController.navigate(Screen.Map.route) },
@@ -122,6 +150,9 @@ fun FakkirNavHost(vm: MainViewModel = viewModel()) {
         composable(Screen.Quiz.route) {
             QuizScreen(
                 state = quizState,
+                playerName = profile.playerName,
+                avatarId = settings.characterAvatarId,
+                praiseMessage = praiseBanner,
                 reduceMotion = settings.reduceMotion,
                 onBack = { navController.popBackStack() },
                 onAnswer = { vm.submitAnswer(it) },
@@ -172,6 +203,8 @@ fun FakkirNavHost(vm: MainViewModel = viewModel()) {
         composable(Screen.Profile.route) {
             ProfileScreen(
                 profile = profile,
+                avatarId = settings.characterAvatarId,
+                ageGroup = settings.ageGroup,
                 questionCount = questionCount,
                 importMessage = importMessage,
                 onSaveName = { vm.updatePlayerName(it) },
@@ -182,7 +215,9 @@ fun FakkirNavHost(vm: MainViewModel = viewModel()) {
         }
         composable(Screen.Settings.route) {
             SettingsScreen(
+                playerName = profile.playerName,
                 settings = settings,
+                onSavePlayerProfile = { name, age, avatarId -> vm.updatePlayerProfile(name, age, avatarId) },
                 onUpdate = { vm.updateSettings(it) },
                 onResetSettings = { vm.resetSettings() },
                 onClearPlayerData = { vm.clearAllPlayerData() },

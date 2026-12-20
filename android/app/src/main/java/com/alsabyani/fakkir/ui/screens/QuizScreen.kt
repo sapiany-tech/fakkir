@@ -43,11 +43,15 @@ import com.alsabyani.fakkir.data.model.GameMode
 import com.alsabyani.fakkir.data.model.LifelineType
 import com.alsabyani.fakkir.data.model.QuestionType
 import com.alsabyani.fakkir.domain.QuestionEngine
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.zIndex
 import com.alsabyani.fakkir.ui.components.FakkirMascot
 import com.alsabyani.fakkir.ui.components.FakkirTopBar
 import com.alsabyani.fakkir.ui.components.GoldPrimaryButton
 import com.alsabyani.fakkir.ui.components.LuxuryCard
 import com.alsabyani.fakkir.ui.components.MascotMood
+import com.alsabyani.fakkir.ui.components.PlayerAvatarBadge
+import com.alsabyani.fakkir.ui.components.PraiseToastBanner
 import com.alsabyani.fakkir.ui.components.QuestionImageCard
 import com.alsabyani.fakkir.ui.components.SecondaryActionButton
 import com.alsabyani.fakkir.ui.components.StatInlineItem
@@ -68,6 +72,9 @@ import com.alsabyani.fakkir.ui.viewmodel.ActiveQuizState
 @Composable
 fun QuizScreen(
     state: ActiveQuizState,
+    playerName: String,
+    avatarId: String,
+    praiseMessage: String?,
     reduceMotion: Boolean,
     onBack: () -> Unit,
     onAnswer: (String) -> Unit,
@@ -77,33 +84,41 @@ fun QuizScreen(
 ) {
     var openText by remember(state.currentIndex) { mutableStateOf("") }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(NavyDeep, RoyalPurple.copy(alpha = 0.4f), NavyDeep)))
+            .background(Brush.verticalGradient(listOf(NavyDeep, NavyCard.copy(alpha = 0.45f), NavyDeep)))
     ) {
-        val headerTitle = when (state.mode) {
-            GameMode.STAGE_JOURNEY -> "المرحلة ${state.stageNumber}"
-            else -> state.mode.labelAr
-        }
-        FakkirTopBar(
-            title = headerTitle,
-            onBack = onBack,
-            trailing = {
-                Text(
-                    text = "${state.timeLeftSec} ث",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (state.timeLeftSec <= 5) CrimsonError else GoldLight,
-                    modifier = Modifier.padding(end = 12.dp)
-                )
+        Column(modifier = Modifier.fillMaxSize()) {
+            val headerTitle = when (state.mode) {
+                GameMode.STAGE_JOURNEY -> "المرحلة ${state.stageNumber}"
+                else -> state.mode.labelAr
             }
-        )
+            FakkirTopBar(
+                title = headerTitle,
+                onBack = onBack,
+                trailing = {
+                    Text(
+                        text = "${state.timeLeftSec} ث",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (state.timeLeftSec <= 5) CrimsonError else GoldLight,
+                        modifier = Modifier.padding(end = 12.dp)
+                    )
+                }
+            )
 
-        if (state.isFinished) {
-            QuizSummaryView(state, reduceMotion, onNext = onBack, onRetry = onRetry)
-            return@Column
-        }
+            if (state.isFinished) {
+                QuizSummaryView(
+                    state = state,
+                    playerName = playerName,
+                    avatarId = avatarId,
+                    reduceMotion = reduceMotion,
+                    onNext = onBack,
+                    onRetry = onRetry
+                )
+                return@Column
+            }
 
         val q = state.currentQuestion
         if (q == null) {
@@ -192,8 +207,8 @@ fun QuizScreen(
                 }
             }
 
-            // Answer area tailored to question type
-            if (q.type == QuestionType.OPEN_ANSWER) {
+            // Prefer tap-friendly choices whenever options exist (avoids frustrating typing typos)
+            if (state.currentOptions.isEmpty()) {
                 item {
                     OutlinedTextField(
                         value = openText,
@@ -307,12 +322,26 @@ fun QuizScreen(
                 }
             }
         }
+        }
+
+        // Floating temporary motivational banner
+        PraiseToastBanner(
+            visible = state.isFinished && !praiseMessage.isNullOrBlank(),
+            message = praiseMessage,
+            avatarId = avatarId,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 64.dp)
+                .zIndex(5f)
+        )
     }
 }
 
 @Composable
 private fun QuizSummaryView(
     state: ActiveQuizState,
+    playerName: String,
+    avatarId: String,
     reduceMotion: Boolean,
     onNext: () -> Unit,
     onRetry: () -> Unit
@@ -323,15 +352,21 @@ private fun QuizSummaryView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        FakkirMascot(mood = mood, reduceMotion = reduceMotion, size = 104.dp)
-        Spacer(Modifier.height(16.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            PlayerAvatarBadge(avatarId = avatarId, size = 76.dp, borderWidth = 2.dp)
+            FakkirMascot(mood = mood, reduceMotion = reduceMotion, size = 76.dp)
+        }
+        Spacer(Modifier.height(14.dp))
         Text(
             text = when (state.mode) {
-                GameMode.STAGE_JOURNEY -> if (state.earnedStars >= 1) "اكتملت المرحلة ${state.stageNumber}!" else "حاول مجدداً"
-                GameMode.VS_AI -> if (state.score >= state.aiScore) "انتصرت على ${state.aiDifficulty.botNameAr}!" else "فاز ${state.aiDifficulty.botNameAr}"
+                GameMode.STAGE_JOURNEY -> if (state.earnedStars >= 1) "أحسنت يا $playerName! اكتملت المرحلة ${state.stageNumber}" else "حاول مجدداً يا $playerName"
+                GameMode.VS_AI -> if (state.score >= state.aiScore) "انتصرت يا $playerName!" else "فاز ${state.aiDifficulty.botNameAr}"
                 else -> "ملخص الجولة"
             },
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.headlineMedium,
             color = GoldLight,
             textAlign = TextAlign.Center
         )
@@ -354,7 +389,7 @@ private fun QuizSummaryView(
                 StatInlineItem("النقاط", "${state.score}", GoldLight)
                 StatInlineItem("صحيحة", "${state.correctCount}", EmeraldSuccess)
                 StatInlineItem("خاطئة", "${state.wrongCount}", CrimsonError)
-                StatInlineItem("أفضل سلسلة", "${state.bestStreakInRun}", ElectricBlue)
+                StatInlineItem("أفضل سلسلة", "${state.bestStreakInRun}", ElectricBlueLightOrFallback)
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -363,3 +398,6 @@ private fun QuizSummaryView(
         SecondaryActionButton(text = "إعادة المحاولة", onClick = onRetry, modifier = Modifier.fillMaxWidth())
     }
 }
+
+private val ElectricBlueLightOrFallback = ElectricBlue
+

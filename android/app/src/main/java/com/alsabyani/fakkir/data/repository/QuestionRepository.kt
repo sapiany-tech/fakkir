@@ -40,9 +40,15 @@ class QuestionRepository(
             if (missing.isNotEmpty()) {
                 questionDao.insertAll(missing.map { it.toEntity() })
             }
-            // Refresh bundled seed image keys and text on app upgrade without wiping progress or custom packs
-            report.accepted.filter { !it.imageKey.isNullOrBlank() }.forEach { seed ->
-                questionDao.updateSeedVisuals(seed.id, seed.imageKey, seed.text)
+            // Refresh bundled seed types, image keys, text, and choices on app upgrade without wiping progress or custom packs
+            report.accepted.forEach { seed ->
+                questionDao.updateSeedQuestionMeta(
+                    id = seed.id,
+                    type = seed.type.name,
+                    imageKey = seed.imageKey,
+                    text = seed.text,
+                    wrongAnswersJson = json.encodeToString(seed.wrongAnswers)
+                )
             }
         }
     }
@@ -60,12 +66,13 @@ class QuestionRepository(
     suspend fun loadMixedQuestions(
         count: Int,
         targetDifficulty: Difficulty?,
-        allowedCategories: Set<QuestionCategory>? = null
+        allowedCategories: Set<QuestionCategory>? = null,
+        ageGroup: com.alsabyani.fakkir.data.model.AgeGroup? = null
     ): List<Question> = withContext(Dispatchers.IO) {
         ensureSeedLoaded()
         val pool = questionDao.getAllApproved().mapNotNull { it.toDomain() }
         val used = questionDao.getUsedQuestionIdsOldestFirst()
-        val selected = QuestionEngine.pickMixedQuestions(pool, count, targetDifficulty, used, allowedCategories)
+        val selected = QuestionEngine.pickMixedQuestions(pool, count, targetDifficulty, used, allowedCategories, ageGroup)
         if (selected.isNotEmpty()) {
             val now = System.currentTimeMillis()
             questionDao.markUsed(selected.mapIndexed { idx, q -> UsedQuestionEntity(q.id, now + idx) })

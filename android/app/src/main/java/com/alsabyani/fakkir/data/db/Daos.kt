@@ -32,6 +32,15 @@ interface QuestionDao {
     @Query("UPDATE questions SET imageKey = :imageKey, text = :text WHERE id = :id")
     suspend fun updateSeedVisuals(id: String, imageKey: String?, text: String)
 
+    @Query("UPDATE questions SET type = :type, imageKey = :imageKey, text = :text, wrongAnswersJson = :wrongAnswersJson WHERE id = :id")
+    suspend fun updateSeedQuestionMeta(
+        id: String,
+        type: String,
+        imageKey: String?,
+        text: String,
+        wrongAnswersJson: String
+    )
+
     @Query("SELECT questionId FROM used_questions ORDER BY lastUsedAt ASC")
     suspend fun getUsedQuestionIdsOldestFirst(): List<String>
 

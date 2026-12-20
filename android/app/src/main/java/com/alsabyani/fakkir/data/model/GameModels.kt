@@ -71,7 +71,7 @@ data class Question(
     fun shuffledOptions(): List<String> {
         return when (type) {
             QuestionType.TRUE_FALSE -> listOf("صح", "خطأ")
-            QuestionType.OPEN_ANSWER -> emptyList()
+            QuestionType.OPEN_ANSWER -> if (wrongAnswers.isNotEmpty()) (listOf(correctAnswer) + wrongAnswers).distinct().shuffled() else emptyList()
             else -> (listOf(correctAnswer) + wrongAnswers).distinct().shuffled()
         }
     }
@@ -141,6 +141,39 @@ enum class GameMode(val labelAr: String) {
     HOTSPOT_MULTIPLAYER("تحدي الأصدقاء")
 }
 
+enum class AgeGroup(
+    val labelAr: String,
+    val rangeAr: String,
+    val descriptionAr: String,
+    val minAge: Int,
+    val maxAge: Int
+) {
+    KIDS("أطفال", "6 – 12 سنة", "أسئلة ممتعة ومبسّطة تناسب الأبطال الصغار", 6, 12),
+    YOUTH("شباب", "13 – 17 سنة", "تحديات متوازنة وتدريجية لتنمية الذكاء", 13, 17),
+    ADULTS("كبار", "18+ سنة", "رحلة معرفية متكاملة تشمل جميع المستويات", 18, 99);
+
+    companion object {
+        fun fromAge(age: Int): AgeGroup = when {
+            age in 1..12 -> KIDS
+            age in 13..17 -> YOUTH
+            else -> ADULTS
+        }
+    }
+}
+
+data class PlayerAvatarCharacter(
+    val id: String,
+    val titleAr: String,
+    val subtitleAr: String
+)
+
+val CHARACTER_AVATARS_3D = listOf(
+    PlayerAvatarCharacter("avatar_3d_explorer", "المستكشف", "شخصية ثلاثية الأبعاد بروح المغامرة"),
+    PlayerAvatarCharacter("avatar_3d_scholar", "الباحثة", "شخصية ثلاثية الأبعاد بروح المعرفة"),
+    PlayerAvatarCharacter("avatar_3d_thinker", "المفكر الصغير", "شخصية ثلاثية الأبعاد مثالية للأطفال"),
+    PlayerAvatarCharacter("avatar_3d_strategist", "الحكيم", "شخصية ثلاثية الأبعاد بهدوء وثقة")
+)
+
 data class AvatarOption(
     val id: String,
     val titleAr: String,
@@ -165,3 +198,42 @@ data class AchievementItem(
     val unlocked: Boolean,
     val claimed: Boolean
 )
+
+object PraiseMessages {
+    private val stagePassedTemplates = listOf(
+        "أداء مُبهر يا {name}! انتقلت إلى المرحلة {next} بجدارة.",
+        "عبقريّ يا {name}! خطوة ذهبية جديدة نحو القمة.",
+        "إبداعٌ لا يُضاهى يا {name}! عقلك يتفوّق في كل تحدٍّ.",
+        "مذهل يا {name}! تجاوزت المرحلة {stage} بثقة وتميّز.",
+        "تهانينا يا {name}! تفتح الآن أبواب المرحلة {next}.",
+        "رائع يا {name}! ذكاؤك وتركيزك يصنعان الفارق دائماً.",
+        "إنجازٌ استثنائي يا {name}! واصل هذا التألق الرائع."
+    )
+
+    private val perfectTemplates = listOf(
+        "علامة كاملة يا {name}! أنت أسطورة هذه المرحلة.",
+        "ثلاث نجوم ذهبية يا {name}! أداء يفوق التوقعات.",
+        "بلا أي خطأ يا {name}! فخرٌ وإبداعٌ حقيقي."
+    )
+
+    private val retryTemplates = listOf(
+        "محاولة طيّبة يا {name}! ركّز قليلاً وستتألق في المرة القادمة.",
+        "لا بأس يا {name}! كل خطوة تقرّبك من الإتقان."
+    )
+
+    fun forStageResult(playerName: String, stageNumber: Int, earnedStars: Int): String {
+        val safeName = playerName.trim().ifEmpty { "بطل فَكِّر" }
+        val nextStage = stageNumber + 1
+        val pool = when {
+            earnedStars >= 3 -> perfectTemplates
+            earnedStars >= 1 -> stagePassedTemplates
+            else -> retryTemplates
+        }
+        val index = (stageNumber + earnedStars + safeName.hashCode().let { if (it < 0) -it else it }) % pool.size
+        return pool[index]
+            .replace("{name}", safeName)
+            .replace("{stage}", "$stageNumber")
+            .replace("{next}", "$nextStage")
+    }
+}
+
