@@ -50,7 +50,7 @@ object JsonQuestionValidator {
         parsed.forEachIndexed { idx, q ->
             val cleanId = q.id.trim()
             val cleanText = q.text.trim()
-            val normText = QuestionEngine.normalizeArabicAnswer(cleanText)
+            val normText = QuestionEngine.normalizeQuestionText(cleanText)
             val cleanCorrect = q.correctAnswer.trim()
 
             when {
@@ -66,12 +66,13 @@ object JsonQuestionValidator {
                     rejected++
                     errors.add("السؤال $cleanId: الإجابة الصحيحة فارغة أو طويلة جداً.")
                 }
-                q.wrongAnswers.isEmpty() && q.type.supportsChoices -> {
+                q.wrongAnswers.isEmpty() && q.type.supportsChoices && !q.hasValidWordMatchPayload() && !q.hasValidCrosswordPayload() -> {
                     rejected++
                     errors.add("السؤال $cleanId: ينقصه خيارات خاطئة.")
                 }
                 cleanId in seenIds || normText in seenTexts -> {
                     duplicates++
+                    System.err.println("[FAKKIR][VALIDATOR] Duplicate skipped id='$cleanId' text='${cleanText.take(60)}'")
                 }
                 q.reviewStatus != "APPROVED" -> {
                     rejected++

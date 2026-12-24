@@ -481,7 +481,7 @@
     "category": "GENERAL_CULTURE",
     "type": "SPOT_ERROR",
     "difficulty": "EASY",
-    "correctAnswer": "الأردنية (الصواب: مصر)",
+    "correctAnswer": "الأردنية",
     "wrongAnswers": [
       "أهرامات",
       "الجيزة",
@@ -1469,7 +1469,7 @@
     "category": "ARABIC_LANGUAGE",
     "type": "SPOT_ERROR",
     "difficulty": "MEDIUM",
-    "correctAnswer": "الطالبُ (الصواب: الطالبَ)",
+    "correctAnswer": "الطالبُ",
     "wrongAnswers": [
       "إنَّ",
       "مجتهدٌ",

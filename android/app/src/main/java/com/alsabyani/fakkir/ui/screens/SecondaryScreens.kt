@@ -292,14 +292,18 @@ fun ProfileScreen(
 fun SettingsScreen(
     playerName: String,
     settings: GameSettings,
+    usedHistoryCount: Int = 0,
+    totalQuestionCount: Int = 0,
     onSavePlayerProfile: (name: String, age: Int, avatarId: String) -> Unit,
     onUpdate: ((GameSettings) -> GameSettings) -> Unit,
+    onResetUsedHistory: () -> Unit = {},
     onResetSettings: () -> Unit,
     onClearPlayerData: () -> Unit,
     onBack: () -> Unit
 ) {
     var showPrivacy by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showResetHistoryConfirm by remember { mutableStateOf(false) }
     var nameDraft by remember(playerName) { mutableStateOf(playerName) }
     var ageDraft by remember(settings.playerAge) { mutableIntStateOf(settings.playerAge.coerceIn(6, 80)) }
     var avatarDraft by remember(settings.characterAvatarId) { mutableStateOf(settings.characterAvatarId) }
@@ -422,7 +426,20 @@ fun SettingsScreen(
             item {
                 LuxuryCard {
                     Text("إدارة البيانات والخصوصية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = GoldLight)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "سجل منع التكرار: تم عرض $usedHistoryCount من أصل $totalQuestionCount سؤال ولغز",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
                     Spacer(Modifier.height(10.dp))
+                    SecondaryActionButton(
+                        text = "إعادة ضبط سجل التكرار",
+                        onClick = { showResetHistoryConfirm = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        containerColor = RoyalPurple
+                    )
+                    Spacer(Modifier.height(8.dp))
                     SecondaryActionButton("عرض سياسة الخصوصية", onClick = { showPrivacy = true }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     SecondaryActionButton("إعادة الإعدادات الافتراضية", onClick = onResetSettings, modifier = Modifier.fillMaxWidth(), containerColor = NavyCard)
@@ -441,6 +458,23 @@ fun SettingsScreen(
             title = { Text("سياسة الخصوصية") },
             text = { Text("تحترم لعبة فَكِّر – FAKKIR خصوصيتك بالكامل: لا يوجد تسجيل دخول، ولا Firebase، ولا إعلانات، ولا تحليلات خارجية، ولا جمع لبيانات المستخدمين أو الأطفال. جميع البيانات تحفظ محلياً على جهازك فقط. صلاحيات الشبكة مخصصة حصراً للمنافسة المحلية عبر Hotspot.") },
             confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("حسناً") } }
+        )
+    }
+
+    if (showResetHistoryConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetHistoryConfirm = false },
+            title = { Text("إعادة ضبط سجل التكرار") },
+            text = { Text("سيتم تصفير قائمة الأسئلة والألغاز التي سبق عرضها فقط مع الاحتفاظ الكامل بالنجوم والعملات وتقدّم المراحل. هل تريد المتابعة؟") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetHistoryConfirm = false
+                    onResetUsedHistory()
+                }) { Text("نعم، أعد الضبط", color = GoldLight) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetHistoryConfirm = false }) { Text("إلغاء") }
+            }
         )
     }
 

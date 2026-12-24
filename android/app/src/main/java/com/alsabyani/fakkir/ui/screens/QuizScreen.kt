@@ -50,11 +50,14 @@ import com.alsabyani.fakkir.ui.components.FakkirTopBar
 import com.alsabyani.fakkir.ui.components.GoldPrimaryButton
 import com.alsabyani.fakkir.ui.components.LuxuryCard
 import com.alsabyani.fakkir.ui.components.MascotMood
+import com.alsabyani.fakkir.ui.components.MiniCrosswordBoard
 import com.alsabyani.fakkir.ui.components.PlayerAvatarBadge
 import com.alsabyani.fakkir.ui.components.PraiseToastBanner
 import com.alsabyani.fakkir.ui.components.QuestionImageCard
+import com.alsabyani.fakkir.ui.components.ScrambledLettersStrip
 import com.alsabyani.fakkir.ui.components.SecondaryActionButton
 import com.alsabyani.fakkir.ui.components.StatInlineItem
+import com.alsabyani.fakkir.ui.components.WordMatchPuzzleBoard
 import com.alsabyani.fakkir.ui.theme.AmberWarn
 import com.alsabyani.fakkir.ui.theme.CrimsonError
 import com.alsabyani.fakkir.ui.theme.ElectricBlue
@@ -80,7 +83,8 @@ fun QuizScreen(
     onAnswer: (String) -> Unit,
     onNext: () -> Unit,
     onLifeline: (LifelineType) -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onNextStage: (() -> Unit)? = null
 ) {
     var openText by remember(state.currentIndex) { mutableStateOf("") }
 
@@ -115,7 +119,8 @@ fun QuizScreen(
                     avatarId = avatarId,
                     reduceMotion = reduceMotion,
                     onNext = onBack,
-                    onRetry = onRetry
+                    onRetry = onRetry,
+                    onNextStage = onNextStage
                 )
                 return@Column
             }
@@ -142,7 +147,11 @@ fun QuizScreen(
                 LuxuryCard {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         StatInlineItem("النقاط", "${state.score}", GoldLight)
-                        StatInlineItem("السؤال", "${state.currentIndex + 1}/${state.questions.size}", TextPrimary)
+                        if (state.mode == GameMode.STAGE_JOURNEY && state.questions.size == 1) {
+                            StatInlineItem("المرحلة", "${state.stageNumber}/1000", TextPrimary)
+                        } else {
+                            StatInlineItem("السؤال", "${state.currentIndex + 1}/${state.questions.size}", TextPrimary)
+                        }
                         StatInlineItem("السلسلة", "${state.currentStreak}", EmeraldSuccess)
                         if (state.mode == GameMode.VS_AI) {
                             StatInlineItem(state.aiDifficulty.botNameAr, "${state.aiScore}", ElectricBlue)
@@ -159,6 +168,24 @@ fun QuizScreen(
                         color = LuxuryGold,
                         trackColor = NavyDeep
                     )
+                }
+            }
+
+            // Clear notice shown ONLY when the entire unseen question bank has been exhausted
+            if (!state.exhaustionNotice.isNullOrBlank()) {
+                item {
+                    LuxuryCard(
+                        borderColor = AmberWarn.copy(alpha = 0.7f),
+                        backgroundColor = AmberWarn.copy(alpha = 0.12f)
+                    ) {
+                        Text(
+                            text = state.exhaustionNotice,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = GoldLight,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
 
@@ -192,6 +219,50 @@ fun QuizScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    // Structured helper note for proverbs and logic puzzles when available
+                    val proverbStart = q.payload?.proverbStart
+                    if (q.type == QuestionType.PROVERB && !proverbStart.isNullOrBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "« $proverbStart »",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = GoldLight,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    val scrambled = q.payload?.scrambledLetters.orEmpty()
+                    if (q.type == QuestionType.SCRAMBLED_WORD && scrambled.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        ScrambledLettersStrip(letters = scrambled)
+                    }
+                    if (q.type == QuestionType.ODD_ONE_OUT) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "ثلاثة خيارات تنتمي لمجموعة واحدة — اكتشف الدخيل بينها",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ElectricBlue,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (q.type == QuestionType.SEQUENCE_PATTERN) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "تحدّي الأنماط: استنتج القاعدة الرياضية للحد التالي",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ElectricBlue,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    val logicSteps = q.payload?.logicSteps.orEmpty()
+                    if (q.type == QuestionType.LOGIC_PUZZLE && logicSteps.isNotEmpty() && state.hintText != null) {
+                        Spacer(Modifier.height(8.dp))
+                        logicSteps.forEach { step ->
+                            Text("· $step", style = MaterialTheme.typography.bodyMedium, color = ElectricBlue)
+                        }
+                    }
                     state.hintText?.let {
                         Spacer(Modifier.height(8.dp))
                         Text("تلميح: $it", style = MaterialTheme.typography.bodyMedium, color = AmberWarn)
@@ -207,8 +278,34 @@ fun QuizScreen(
                 }
             }
 
-            // Prefer tap-friendly choices whenever options exist (avoids frustrating typing typos)
-            if (state.currentOptions.isEmpty()) {
+            // Specialized interactive puzzle boards with automatic safe MCQ fallback if payload is incomplete
+            val useWordMatchBoard = q.type == QuestionType.WORD_MATCH && q.hasValidWordMatchPayload()
+            val useCrosswordBoard = q.type == QuestionType.MINI_CROSSWORD && q.hasValidCrosswordPayload()
+
+            if (useWordMatchBoard) {
+                item {
+                    WordMatchPuzzleBoard(
+                        questionKey = "${state.stageNumber}_${state.currentIndex}_${q.id}",
+                        pairs = q.payload!!.pairs,
+                        correctAnswerToken = q.correctAnswer,
+                        locked = state.feedbackCorrect != null,
+                        onCompleted = { token -> onAnswer(token) }
+                    )
+                }
+            } else if (useCrosswordBoard) {
+                item {
+                    MiniCrosswordBoard(
+                        questionKey = "${state.stageNumber}_${state.currentIndex}_${q.id}",
+                        gridSize = q.payload!!.crosswordSize,
+                        gridRows = q.payload.crosswordGrid,
+                        clues = q.payload.crosswordClues,
+                        fallbackOptions = state.currentOptions,
+                        correctAnswerToken = q.correctAnswer,
+                        locked = state.feedbackCorrect != null,
+                        onCompleted = { token -> onAnswer(token) }
+                    )
+                }
+            } else if (state.currentOptions.isEmpty()) {
                 item {
                     OutlinedTextField(
                         value = openText,
@@ -344,7 +441,8 @@ private fun QuizSummaryView(
     avatarId: String,
     reduceMotion: Boolean,
     onNext: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onNextStage: (() -> Unit)? = null
 ) {
     val mood = if (state.earnedStars >= 1 || state.score >= state.aiScore) MascotMood.CELEBRATING else MascotMood.WRONG
     Column(
@@ -393,9 +491,19 @@ private fun QuizSummaryView(
             }
         }
         Spacer(Modifier.height(20.dp))
-        GoldPrimaryButton(text = "العودة", onClick = onNext, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        SecondaryActionButton(text = "إعادة المحاولة", onClick = onRetry, modifier = Modifier.fillMaxWidth())
+        if (state.mode == GameMode.STAGE_JOURNEY && state.earnedStars >= 1 && onNextStage != null && state.stageNumber < 1000) {
+            GoldPrimaryButton(
+                text = "المرحلة التالية (${state.stageNumber + 1})",
+                onClick = onNextStage,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            SecondaryActionButton(text = "العودة إلى الخريطة", onClick = onNext, modifier = Modifier.fillMaxWidth())
+        } else {
+            GoldPrimaryButton(text = "العودة", onClick = onNext, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            SecondaryActionButton(text = "إعادة المحاولة", onClick = onRetry, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 

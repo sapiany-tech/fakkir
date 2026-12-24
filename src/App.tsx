@@ -10,9 +10,15 @@ import {
   Search,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Wifi
 } from 'lucide-react';
-import seedQuestions from './data/questions_seed.json';
+import stages1000 from './data/stages_1000.json';
+import {
+  deduplicateQuestionBank,
+  UnifiedQuestion
+} from './lib/questionEngine';
+import { PuzzleRunnerPanel } from './components/PuzzleRunnerPanel';
 import {
   ANDROID_PROJECT_FILES,
   CATEGORY_LABELS_AR,
@@ -21,20 +27,7 @@ import {
   TYPE_LABELS_AR
 } from './data/projectManifest';
 
-interface SeedQuestion {
-  id: string;
-  text: string;
-  category: string;
-  type: string;
-  difficulty: string;
-  correctAnswer: string;
-  wrongAnswers: string[];
-  hint?: string | null;
-  explanation?: string | null;
-  source?: string | null;
-  imageKey?: string | null;
-  reviewStatus: string;
-}
+type SeedQuestion = UnifiedQuestion;
 
 const QUESTION_PHOTO_PATHS: Record<string, string> = {
   landmark_tower: '/src/assets/images/landmark_tower_1797804061048.jpg',
@@ -98,7 +91,9 @@ function QuestionVisual({ imageKey, alt }: { imageKey: string; alt: string }) {
   return null;
 }
 
-const QUESTIONS = seedQuestions as SeedQuestion[];
+const COMBINED_DEDUP = deduplicateQuestionBank(stages1000 as SeedQuestion[]);
+const QUESTIONS = COMBINED_DEDUP.unique;
+const REMOVED_DUPLICATES_COUNT = COMBINED_DEDUP.removedIds.length;
 
 const DIFF_AR: Record<string, string> = {
   EASY: 'سهلة',
@@ -108,7 +103,7 @@ const DIFF_AR: Record<string, string> = {
   LEGENDARY: 'أسطورية'
 };
 
-type SectionTab = 'files' | 'questions' | 'biomes' | 'hotspot';
+type SectionTab = 'files' | 'questions' | 'play' | 'biomes' | 'hotspot';
 type LayerFilter = 'الكل' | ProjectFileEntry['layer'];
 
 export default function App() {
@@ -116,6 +111,7 @@ export default function App() {
   const [layerFilter, setLayerFilter] = useState<LayerFilter>('الكل');
   const [fileQuery, setFileQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [questionTypeFilter, setQuestionTypeFilter] = useState<string>('ALL');
   const [questionQuery, setQuestionQuery] = useState('');
   const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
 
@@ -144,11 +140,12 @@ export default function App() {
       const matchCat =
         categoryFilter === 'ALL' ||
         (categoryFilter === 'VISUAL_ONLY' ? Boolean(q.imageKey) : q.category === categoryFilter);
+      const matchType = questionTypeFilter === 'ALL' || q.type === questionTypeFilter;
       const s = questionQuery.trim();
       const matchText = !s || q.text.includes(s) || q.correctAnswer.includes(s);
-      return matchCat && matchText;
+      return matchCat && matchType && matchText;
     });
-  }, [categoryFilter, questionQuery]);
+  }, [categoryFilter, questionTypeFilter, questionQuery]);
 
   const toggleReveal = (id: string) => {
     setRevealedIds((prev) => {
@@ -164,7 +161,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'questions_seed.json';
+    link.download = 'stages_1000.json';
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -242,7 +239,7 @@ export default function App() {
                 className="inline-flex items-center gap-2 rounded-lg border border-[#D4AF37]/35 bg-[#141B3A] px-5 py-2.5 text-sm font-semibold text-[#F1F3FA] hover:border-[#D4AF37] transition-colors whitespace-nowrap shrink-0"
               >
                 <Download className="h-4 w-4 text-[#D4AF37]" />
-                تنزيل questions_seed.json
+                تنزيل stages_1000.json (1,000 مرحلة)
               </button>
             </div>
           </div>
@@ -334,6 +331,7 @@ export default function App() {
                 [
                   { id: 'files', label: 'هيكل الملفات', icon: Code2 },
                   { id: 'questions', label: 'بنك الأسئلة', icon: BookOpen },
+                  { id: 'play', label: 'تجربة الألغاز ومنع التكرار', icon: Sparkles },
                   { id: 'biomes', label: 'خريطة المراحل', icon: Map },
                   { id: 'hotspot', label: 'Hotspot وAI', icon: Wifi }
                 ] as const
@@ -421,19 +419,37 @@ export default function App() {
           {activeTab === 'questions' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="rounded-lg border border-[#D4AF37]/25 bg-[#141B3A] px-3 py-2 text-xs text-[#F1F3FA] focus:border-[#D4AF37] focus:outline-none"
-                >
-                  <option value="ALL">جميع الأقسام ({QUESTIONS.length})</option>
-                  <option value="VISUAL_ONLY">الأسئلة البصرية بالصور ({QUESTIONS.filter((q) => q.imageKey).length})</option>
-                  {Object.entries(CATEGORY_LABELS_AR).map(([code, label]) => (
-                    <option key={code} value={code}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="rounded-lg border border-[#D4AF37]/25 bg-[#141B3A] px-3 py-2 text-xs text-[#F1F3FA] focus:border-[#D4AF37] focus:outline-none"
+                  >
+                    <option value="ALL">جميع الأقسام ({QUESTIONS.length})</option>
+                    <option value="VISUAL_ONLY">الأسئلة البصرية بالصور ({QUESTIONS.filter((q) => q.imageKey).length})</option>
+                    {Object.entries(CATEGORY_LABELS_AR).map(([code, label]) => (
+                      <option key={code} value={code}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={questionTypeFilter}
+                    onChange={(e) => setQuestionTypeFilter(e.target.value)}
+                    className="rounded-lg border border-[#D4AF37]/25 bg-[#141B3A] px-3 py-2 text-xs text-[#F1F3FA] focus:border-[#D4AF37] focus:outline-none"
+                  >
+                    <option value="ALL">جميع الأنماط</option>
+                    <option value="ODD_ONE_OUT">الكلمة الدخيلة (كراش)</option>
+                    <option value="SCRAMBLED_WORD">حروف مبعثرة (كراش)</option>
+                    <option value="SEQUENCE_PATTERN">الأنماط والتسلسل</option>
+                    <option value="LOGIC_PUZZLE">ألغاز ذهنية ومنطقية</option>
+                    <option value="PROVERB">أمثال شعبية وعربية</option>
+                    <option value="WORD_MATCH">توصيل الكلمات</option>
+                    <option value="MINI_CROSSWORD">كلمات متقاطعة مصغّرة</option>
+                    <option value="MULTIPLE_CHOICE">اختيار من متعدد</option>
+                    <option value="TRUE_FALSE">صح أو خطأ</option>
+                  </select>
+                </div>
                 <div className="relative w-full sm:w-72">
                   <Search className="h-4 w-4 text-[#8E9BBF] absolute right-3 top-2.5 pointer-events-none" />
                   <input
@@ -485,10 +501,14 @@ export default function App() {
               {filteredQuestions.length > 24 && (
                 <p className="text-xs text-[#8E9BBF]">
                   يُعرض أول 24 سؤالاً من أصل <span className="tabular-nums text-[#F4D35E]">{filteredQuestions.length}</span> مطابقة —
-                  يمكنك تنزيل كامل الملف عبر زر <code className="font-mono">questions_seed.json</code>.
+                  يمكنك تنزيل كامل الملف عبر زر <code className="font-mono">stages_1000.json</code>.
                 </p>
               )}
             </div>
+          )}
+
+          {activeTab === 'play' && (
+            <PuzzleRunnerPanel bank={QUESTIONS} duplicateRemovedCount={REMOVED_DUPLICATES_COUNT} />
           )}
 
           {activeTab === 'biomes' && (
@@ -624,7 +644,7 @@ export default function App() {
                 ))}
                 <div className="sm:col-span-2 lg:col-span-4 rounded-xl border border-[#D4AF37]/20 bg-[#111733] p-4 text-xs text-[#D5DCF0] flex flex-wrap items-center justify-between gap-3">
                   <span>
-                    كل مرحلة تحتوي افتراضياً على 5 أسئلة ممزوجة من عدة أقسام · محطات مكافآت خاصة كل 50 و100 مرحلة.
+                    1,000 سؤال ولغز فريد · سؤال أو لغز واحد لكل مرحلة دون تكرار · محطات مكافآت خاصة كل 50 و100 مرحلة.
                   </span>
                   <span className="text-[#F4D35E] font-semibold tabular-nums">
                     الحد القابل للتوسع داخل StageEngine.kt: 5,000+ مرحلة

@@ -8,14 +8,14 @@ import com.alsabyani.fakkir.data.model.StageBiome
 object StageEngine {
     const val DEFAULT_TOTAL_STAGES = 1000
     const val MAX_EXPANDABLE_STAGES = 5000
-    const val DEFAULT_QUESTIONS_PER_STAGE = 5
+    const val DEFAULT_QUESTIONS_PER_STAGE = 1
 
     fun difficultyForStage(stageNumber: Int): Difficulty {
         val s = stageNumber.coerceAtLeast(1)
         return when {
-            s <= 100 -> Difficulty.EASY
-            s <= 300 -> Difficulty.MEDIUM
-            s <= 600 -> Difficulty.HARD
+            s <= 60 -> Difficulty.EASY
+            s <= 260 -> Difficulty.MEDIUM
+            s <= 580 -> Difficulty.HARD
             s <= 850 -> Difficulty.EXPERT
             else -> Difficulty.LEGENDARY
         }

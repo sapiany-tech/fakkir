@@ -11,12 +11,12 @@ class StageEngineTest {
     @Test
     fun difficultyRangesMatchDesignSpec() {
         assertEquals(Difficulty.EASY, StageEngine.difficultyForStage(1))
-        assertEquals(Difficulty.EASY, StageEngine.difficultyForStage(100))
-        assertEquals(Difficulty.MEDIUM, StageEngine.difficultyForStage(101))
-        assertEquals(Difficulty.MEDIUM, StageEngine.difficultyForStage(300))
-        assertEquals(Difficulty.HARD, StageEngine.difficultyForStage(301))
-        assertEquals(Difficulty.HARD, StageEngine.difficultyForStage(600))
-        assertEquals(Difficulty.EXPERT, StageEngine.difficultyForStage(601))
+        assertEquals(Difficulty.EASY, StageEngine.difficultyForStage(60))
+        assertEquals(Difficulty.MEDIUM, StageEngine.difficultyForStage(61))
+        assertEquals(Difficulty.MEDIUM, StageEngine.difficultyForStage(260))
+        assertEquals(Difficulty.HARD, StageEngine.difficultyForStage(261))
+        assertEquals(Difficulty.HARD, StageEngine.difficultyForStage(580))
+        assertEquals(Difficulty.EXPERT, StageEngine.difficultyForStage(581))
         assertEquals(Difficulty.EXPERT, StageEngine.difficultyForStage(850))
         assertEquals(Difficulty.LEGENDARY, StageEngine.difficultyForStage(851))
         assertEquals(Difficulty.LEGENDARY, StageEngine.difficultyForStage(1000))
@@ -46,6 +46,9 @@ class StageEngineTest {
 
     @Test
     fun starCalculationAccurate() {
+        assertEquals(1, StageEngine.DEFAULT_QUESTIONS_PER_STAGE)
+        assertEquals(3, StageEngine.starsForAccuracy(1, 1))
+        assertEquals(0, StageEngine.starsForAccuracy(0, 1))
         assertEquals(3, StageEngine.starsForAccuracy(5, 5))
         assertEquals(2, StageEngine.starsForAccuracy(4, 5))
         assertEquals(1, StageEngine.starsForAccuracy(2, 5))

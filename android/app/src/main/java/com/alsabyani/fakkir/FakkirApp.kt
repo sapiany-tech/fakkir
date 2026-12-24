@@ -23,7 +23,7 @@ class FakkirApp : Application() {
         super.onCreate()
         database = FakkirDatabase.getInstance(this)
         settingsDataStore = SettingsDataStore(this)
-        questionRepository = QuestionRepository(this, database)
+        questionRepository = QuestionRepository(this, database, settingsDataStore)
         gameRepository = GameRepository(database)
         audioManager = GameAudioManager(this)
     }

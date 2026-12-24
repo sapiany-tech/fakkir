@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.alsabyani.fakkir.data.model.AgeGroup
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +45,7 @@ class SettingsDataStore(private val context: Context) {
         val PLAYER_AGE = intPreferencesKey("player_age")
         val CHARACTER_AVATAR_ID = stringPreferencesKey("character_avatar_id")
         val SHOW_PRAISE_BANNER = booleanPreferencesKey("show_praise_banner")
+        val USED_NORMALIZED_TEXTS = stringSetPreferencesKey("used_question_norm_texts")
     }
 
     val settingsFlow: Flow<GameSettings> = context.settingsDataStore.data.map { prefs ->
@@ -97,10 +99,32 @@ class SettingsDataStore(private val context: Context) {
             val keptOnboarding = prefs[Keys.ONBOARDING_COMPLETED] ?: false
             val keptAge = prefs[Keys.PLAYER_AGE] ?: 18
             val keptAvatar = prefs[Keys.CHARACTER_AVATAR_ID] ?: "avatar_3d_explorer"
+            val keptUsedTexts = prefs[Keys.USED_NORMALIZED_TEXTS] ?: emptySet()
             prefs.clear()
             prefs[Keys.ONBOARDING_COMPLETED] = keptOnboarding
             prefs[Keys.PLAYER_AGE] = keptAge
             prefs[Keys.CHARACTER_AVATAR_ID] = keptAvatar
+            if (keptUsedTexts.isNotEmpty()) {
+                prefs[Keys.USED_NORMALIZED_TEXTS] = keptUsedTexts
+            }
+        }
+    }
+
+    val usedNormalizedTextsFlow: Flow<Set<String>> = context.settingsDataStore.data.map { prefs ->
+        prefs[Keys.USED_NORMALIZED_TEXTS] ?: emptySet()
+    }
+
+    suspend fun addUsedNormalizedTexts(newTexts: Set<String>) {
+        if (newTexts.isEmpty()) return
+        context.settingsDataStore.edit { prefs ->
+            val current = prefs[Keys.USED_NORMALIZED_TEXTS] ?: emptySet()
+            prefs[Keys.USED_NORMALIZED_TEXTS] = current + newTexts
+        }
+    }
+
+    suspend fun clearUsedNormalizedTexts() {
+        context.settingsDataStore.edit { prefs ->
+            prefs.remove(Keys.USED_NORMALIZED_TEXTS)
         }
     }
 }

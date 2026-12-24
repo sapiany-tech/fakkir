@@ -62,6 +62,7 @@ fun FakkirNavHost(vm: MainViewModel = viewModel()) {
     val importMessage by vm.importMessage.collectAsStateWithLifecycle()
     val settingsLoaded by vm.settingsLoaded.collectAsStateWithLifecycle()
     val praiseBanner by vm.praiseBanner.collectAsStateWithLifecycle()
+    val usedHistoryCount by vm.usedHistoryCount.collectAsStateWithLifecycle()
 
     if (!settingsLoaded) {
         Box(modifier = Modifier.fillMaxSize().background(NavyDeep))
@@ -166,7 +167,10 @@ fun FakkirNavHost(vm: MainViewModel = viewModel()) {
                         GameMode.MINUTE_CHALLENGE -> vm.startMinuteChallenge()
                         else -> {}
                     }
-                }
+                },
+                onNextStage = if (quizState.mode == GameMode.STAGE_JOURNEY && quizState.stageNumber < 1000) {
+                    { vm.startStage(quizState.stageNumber + 1) }
+                } else null
             )
         }
         composable(Screen.Multiplayer.route) {
@@ -220,8 +224,11 @@ fun FakkirNavHost(vm: MainViewModel = viewModel()) {
             SettingsScreen(
                 playerName = profile.playerName,
                 settings = settings,
+                usedHistoryCount = usedHistoryCount,
+                totalQuestionCount = questionCount,
                 onSavePlayerProfile = { name, age, avatarId -> vm.updatePlayerProfile(name, age, avatarId) },
                 onUpdate = { vm.updateSettings(it) },
+                onResetUsedHistory = { vm.resetUsedQuestionsHistory() },
                 onResetSettings = { vm.resetSettings() },
                 onClearPlayerData = { vm.clearAllPlayerData() },
                 onBack = { navController.popBackStack() }

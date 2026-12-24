@@ -104,5 +104,121 @@ class QuestionEngineTest {
         val msg = com.alsabyani.fakkir.data.model.PraiseMessages.forStageResult("محمد", 1, 3)
         assertTrue(msg.contains("محمد"))
     }
+
+    @Test
+    fun normalizeQuestionTextRemovesPunctuationAndTashkeel() {
+        assertEquals(
+            QuestionEngine.normalizeQuestionText("مَا عَاصِمَةُ اليَمَنِ؟!"),
+            QuestionEngine.normalizeQuestionText("ما عاصمة   اليمن")
+        )
+    }
+
+    @Test
+    fun deduplicateQuestionBankRemovesDuplicatesByIdAndNormalizedText() {
+        val dupPool = listOf(
+            Question("A1", "مَا هُوَ أَكْبَرُ كَوْكَبٍ؟", QuestionCategory.SCIENCE, QuestionType.MULTIPLE_CHOICE, Difficulty.EASY, "المشتري", listOf("المريخ")),
+            Question("A2", "ما هو اكبر كوكب", QuestionCategory.SCIENCE, QuestionType.MULTIPLE_CHOICE, Difficulty.EASY, "المشتري", listOf("زحل")),
+            Question("A1", "سؤال مختلف بنفس المعرف؟", QuestionCategory.SCIENCE, QuestionType.MULTIPLE_CHOICE, Difficulty.EASY, "أ", listOf("ب")),
+            Question("A3", "ما عاصمة الأردن؟", QuestionCategory.GEOGRAPHY, QuestionType.MULTIPLE_CHOICE, Difficulty.EASY, "عمّان", listOf("إربد"))
+        )
+        val result = QuestionEngine.deduplicateQuestionBank(dupPool)
+        assertEquals(2, result.uniqueQuestions.size)
+        assertEquals(2, result.duplicateCount)
+    }
+
+    @Test
+    fun selectorAvoidsRepetitionAcrossRoundsAndWarnsOnlyWhenBankExhausted() {
+        val bank = (1..6).map { i ->
+            Question("U$i", "سؤال فريد رقم $i؟", QuestionCategory.GENERAL_CULTURE, QuestionType.MULTIPLE_CHOICE, Difficulty.EASY, "ج$i", listOf("خ1", "خ2"))
+        }
+        val round1 = QuestionEngine.pickQuestionsWithExhaustion(
+            pool = bank,
+            count = 3,
+            targetDifficulty = Difficulty.EASY,
+            recentlyUsedIds = emptyList()
+        )
+        assertFalse(round1.bankExhausted)
+        assertEquals(3, round1.questions.size)
+
+        val usedIds = round1.questions.map { it.id }
+        val usedNorms = round1.questions.map { QuestionEngine.normalizeQuestionText(it.text) }.toSet()
+
+        val round2 = QuestionEngine.pickQuestionsWithExhaustion(
+            pool = bank,
+            count = 3,
+            targetDifficulty = Difficulty.EASY,
+            recentlyUsedIds = usedIds,
+            recentlyUsedNormalizedTexts = usedNorms
+        )
+        assertFalse(round2.bankExhausted)
+        assertTrue(round2.questions.none { it.id in usedIds })
+
+        // Now all 6 are exhausted — round 3 triggers reset & clear Arabic notice
+        val allUsedIds = usedIds + round2.questions.map { it.id }
+        val allUsedNorms = usedNorms + round2.questions.map { QuestionEngine.normalizeQuestionText(it.text) }
+        val round3 = QuestionEngine.pickQuestionsWithExhaustion(
+            pool = bank,
+            count = 3,
+            targetDifficulty = Difficulty.EASY,
+            recentlyUsedIds = allUsedIds,
+            recentlyUsedNormalizedTexts = allUsedNorms
+        )
+        assertTrue(round3.bankExhausted)
+        assertTrue(round3.resetUsedHistory)
+        assertTrue(!round3.exhaustedNoticeAr.isNullOrBlank())
+    }
+
+    @Test
+    fun interactivePuzzlePayloadValidatorsTriggerSafeFallbackWhenIncomplete() {
+        val brokenMatch = Question(
+            "WM_BROKEN",
+            "توصيل ناقص",
+            QuestionCategory.GENERAL_CULTURE,
+            QuestionType.WORD_MATCH,
+            Difficulty.EASY,
+            "صحيح",
+            listOf("خطأ")
+        )
+        assertFalse(brokenMatch.hasValidWordMatchPayload())
+
+        val validMatch = brokenMatch.copy(
+            payload = com.alsabyani.fakkir.data.model.QuestionPayload(
+                pairs = listOf(
+                    com.alsabyani.fakkir.data.model.MatchPair("اليمن", "صنعاء"),
+                    com.alsabyani.fakkir.data.model.MatchPair("مصر", "القاهرة")
+                )
+            )
+        )
+        assertTrue(validMatch.hasValidWordMatchPayload())
+
+        val brokenCrossword = Question(
+            "CW_BROKEN",
+            "تقاطع ناقص",
+            QuestionCategory.GENERAL_CULTURE,
+            QuestionType.MINI_CROSSWORD,
+            Difficulty.EASY,
+            "قمر / قلم",
+            listOf("شمس / كتب")
+        )
+        assertFalse(brokenCrossword.hasValidCrosswordPayload())
+    }
+
+    @Test
+    fun crashInspiredTypesDeserializeAndValidateCleanly() {
+        val raw = """
+            [
+              {"id":"CR1","text":"استخرج الكلمة الدخيلة في المجموعة: النيل — الأحمر — دجلة — الفرات؟","category":"GEOGRAPHY","type":"ODD_ONE_OUT","difficulty":"MEDIUM","correctAnswer":"الأحمر","wrongAnswers":["النيل","دجلة","الفرات"],"reviewStatus":"APPROVED"},
+              {"id":"SW1","text":"كوّن الكلمة الصحيحة من الحروف المبعثرة: جسيم أولي يحمل طاقة الضوء","category":"SCIENCE","type":"SCRAMBLED_WORD","difficulty":"MEDIUM","correctAnswer":"فوتون","wrongAnswers":["نيوترون","بروتون","إلكترون"],"payload":{"scrambledLetters":["ت","ف","ن","و","و"]},"reviewStatus":"APPROVED"},
+              {"id":"SQ1","text":"ما العدد التالي في المتسلسلة: 3 ، 7 ، 12 ، 18 ، 25 ، ؟","category":"MATH","type":"SEQUENCE_PATTERN","difficulty":"MEDIUM","correctAnswer":"33","wrongAnswers":["30","36","40"],"reviewStatus":"APPROVED"}
+            ]
+        """.trimIndent()
+        val report = JsonQuestionValidator.validatePack(raw, emptySet(), emptySet())
+        assertEquals(3, report.accepted.size)
+        assertEquals(0, report.rejectedCount)
+        assertEquals(5, report.accepted[1].payload?.scrambledLetters?.size)
+        assertTrue(report.accepted.none { q ->
+            (listOf(q.correctAnswer) + q.wrongAnswers).any { it.contains("(") && it.contains(")") }
+        })
+    }
 }
 

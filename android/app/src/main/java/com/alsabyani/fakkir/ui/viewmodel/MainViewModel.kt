@@ -66,7 +66,8 @@ data class ActiveQuizState(
     val usedLifelines: Set<LifelineType> = emptySet(),
     val isFinished: Boolean = false,
     val earnedStars: Int = 0,
-    val toastMessage: String? = null
+    val toastMessage: String? = null,
+    val exhaustionNotice: String? = null
 ) {
     val currentQuestion: Question? get() = questions.getOrNull(currentIndex)
 }
@@ -136,6 +137,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _praiseBanner = MutableStateFlow<String?>(null)
     val praiseBanner: StateFlow<String?> = _praiseBanner.asStateFlow()
 
+    private val _usedHistoryCount = MutableStateFlow(0)
+    val usedHistoryCount: StateFlow<Int> = _usedHistoryCount.asStateFlow()
+
     private var timerJob: Job? = null
     private var aiJob: Job? = null
     private var praiseJob: Job? = null
@@ -158,15 +162,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             questionRepo.ensureSeedLoaded()
             gameRepo.ensureProfileExists()
+            _usedHistoryCount.value = questionRepo.getUsedHistoryCount()
         }
     }
 
     fun startStage(stageNumber: Int) {
         viewModelScope.launch {
-            val diff = StageEngine.difficultyForStage(stageNumber)
-            val ageGroup = settings.value.ageGroup
-            val qs = questionRepo.loadMixedQuestions(StageEngine.DEFAULT_QUESTIONS_PER_STAGE, diff, ageGroup = ageGroup)
-            launchQuiz(GameMode.STAGE_JOURNEY, qs, stageNumber = stageNumber)
+            val result = questionRepo.loadChallengeForStage(stageNumber)
+            _usedHistoryCount.value = questionRepo.getUsedHistoryCount()
+            launchQuiz(GameMode.STAGE_JOURNEY, result.questions, stageNumber = stageNumber, exhaustionNotice = result.exhaustedNoticeAr)
         }
     }
 
@@ -178,22 +182,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 AiDifficulty.PRO -> Difficulty.HARD
                 AiDifficulty.LEGENDARY -> Difficulty.EXPERT
             }
-            val qs = questionRepo.loadMixedQuestions(7, diff, ageGroup = settings.value.ageGroup)
-            launchQuiz(GameMode.VS_AI, qs, aiDifficulty = aiDifficulty)
+            val result = questionRepo.loadMixedQuestionsWithStatus(
+                count = 7,
+                targetDifficulty = diff,
+                ageGroup = settings.value.ageGroup,
+                allowInteractivePuzzles = true
+            )
+            _usedHistoryCount.value = questionRepo.getUsedHistoryCount()
+            launchQuiz(GameMode.VS_AI, result.questions, aiDifficulty = aiDifficulty, exhaustionNotice = result.exhaustedNoticeAr)
         }
     }
 
     fun startSurvival() {
         viewModelScope.launch {
-            val qs = questionRepo.loadMixedQuestions(60, null, ageGroup = settings.value.ageGroup)
-            launchQuiz(GameMode.SURVIVAL, qs)
+            val result = questionRepo.loadMixedQuestionsWithStatus(
+                count = 60,
+                targetDifficulty = null,
+                ageGroup = settings.value.ageGroup,
+                allowInteractivePuzzles = true
+            )
+            _usedHistoryCount.value = questionRepo.getUsedHistoryCount()
+            launchQuiz(GameMode.SURVIVAL, result.questions, exhaustionNotice = result.exhaustedNoticeAr)
         }
     }
 
     fun startMinuteChallenge() {
         viewModelScope.launch {
-            val qs = questionRepo.loadMixedQuestions(45, Difficulty.EASY, ageGroup = settings.value.ageGroup)
-            launchQuiz(GameMode.MINUTE_CHALLENGE, qs)
+            val result = questionRepo.loadMixedQuestionsWithStatus(
+                count = 45,
+                targetDifficulty = Difficulty.EASY,
+                ageGroup = settings.value.ageGroup,
+                allowInteractivePuzzles = false
+            )
+            _usedHistoryCount.value = questionRepo.getUsedHistoryCount()
+            launchQuiz(GameMode.MINUTE_CHALLENGE, result.questions, exhaustionNotice = result.exhaustedNoticeAr)
         }
     }
 
@@ -201,7 +223,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mode: GameMode,
         questions: List<Question>,
         stageNumber: Int = 1,
-        aiDifficulty: AiDifficulty = AiDifficulty.INTERMEDIATE
+        aiDifficulty: AiDifficulty = AiDifficulty.INTERMEDIATE,
+        exhaustionNotice: String? = null
     ) {
         timerJob?.cancel()
         aiJob?.cancel()
@@ -214,7 +237,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             currentIndex = 0,
             currentOptions = first?.shuffledOptions() ?: emptyList(),
             timeLeftSec = settings.value.questionSeconds,
-            globalMinuteLeftSec = 60
+            globalMinuteLeftSec = 60,
+            exhaustionNotice = exhaustionNotice
         )
         if (first != null) {
             startTimers()
@@ -507,7 +531,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearAllPlayerData() {
-        viewModelScope.launch { gameRepo.clearAllPlayerData() }
+        viewModelScope.launch {
+            gameRepo.clearAllPlayerData()
+            questionRepo.clearUsedHistory()
+            _usedHistoryCount.value = 0
+        }
+    }
+
+    fun resetUsedQuestionsHistory() {
+        viewModelScope.launch {
+            questionRepo.clearUsedHistory()
+            _usedHistoryCount.value = 0
+            triggerPraiseBanner("تمت إعادة ضبط سجل الأسئلة المستخدمة بنجاح.")
+        }
     }
 
     fun importJsonPack(rawJson: String) {
@@ -659,8 +695,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     count = state.config.questionCount.coerceAtLeast(1),
                     targetDifficulty = state.config.difficulty,
                     allowedCategories = cats,
-                    ageGroup = ageGroup
+                    ageGroup = ageGroup,
+                    allowInteractivePuzzles = false
                 )
+                _usedHistoryCount.value = questionRepo.getUsedHistoryCount()
                 if (qs.isEmpty()) {
                     _mp.update { it.copy(matchError = "تعذر تحميل أسئلة المباراة حالياً. حاول مرة أخرى.") }
                     return@launch

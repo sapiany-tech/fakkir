@@ -41,7 +41,14 @@ enum class QuestionType(val labelAr: String, val supportsChoices: Boolean, val s
     ORDER_WORDS("ترتيب الكلمات", true, false),
     SPOT_ERROR("اكتشف الخطأ", true, false),
     SPEED_QUESTION("سؤال سرعة", true, false),
-    OPEN_ANSWER("إجابة دون خيارات", false, true)
+    OPEN_ANSWER("إجابة دون خيارات", false, true),
+    LOGIC_PUZZLE("ألغاز ذهنية ومنطقية", true, true),
+    PROVERB("أمثال شعبية وعربية", true, true),
+    WORD_MATCH("توصيل الكلمات", true, false),
+    MINI_CROSSWORD("كلمات متقاطعة مصغّرة", true, false),
+    ODD_ONE_OUT("الكلمة الدخيلة", true, false),
+    SCRAMBLED_WORD("حروف مبعثرة", true, true),
+    SEQUENCE_PATTERN("الأنماط والتسلسل", true, false)
 }
 
 @Serializable
@@ -54,6 +61,34 @@ enum class Difficulty(val labelAr: String, val levelWeight: Int, val basePoints:
 }
 
 @Serializable
+data class MatchPair(
+    val left: String,
+    val right: String
+)
+
+@Serializable
+data class CrosswordClue(
+    val number: Int,
+    val direction: String, // "ACROSS" or "DOWN"
+    val row: Int,
+    val col: Int,
+    val clue: String,
+    val answer: String
+)
+
+@Serializable
+data class QuestionPayload(
+    val pairs: List<MatchPair> = emptyList(),
+    val crosswordSize: Int = 0,
+    val crosswordGrid: List<String> = emptyList(),
+    val crosswordClues: List<CrosswordClue> = emptyList(),
+    val proverbStart: String? = null,
+    val proverbMeaning: String? = null,
+    val logicSteps: List<String> = emptyList(),
+    val scrambledLetters: List<String> = emptyList()
+)
+
+@Serializable
 data class Question(
     val id: String,
     val text: String,
@@ -61,13 +96,31 @@ data class Question(
     val type: QuestionType,
     val difficulty: Difficulty,
     val correctAnswer: String,
-    val wrongAnswers: List<String>,
+    val wrongAnswers: List<String> = emptyList(),
     val hint: String? = null,
     val explanation: String? = null,
     val source: String? = null,
     val imageKey: String? = null,
-    val reviewStatus: String = "APPROVED"
+    val reviewStatus: String = "APPROVED",
+    val ageGroup: String? = null,
+    val payload: QuestionPayload? = null
 ) {
+    val prompt: String get() = text
+    val answer: String get() = correctAnswer
+
+    fun hasValidWordMatchPayload(): Boolean {
+        val pairs = payload?.pairs ?: return false
+        return pairs.size >= 2 && pairs.all { it.left.isNotBlank() && it.right.isNotBlank() }
+    }
+
+    fun hasValidCrosswordPayload(): Boolean {
+        val p = payload ?: return false
+        return p.crosswordSize >= 2 &&
+            p.crosswordGrid.size == p.crosswordSize &&
+            p.crosswordClues.isNotEmpty() &&
+            p.crosswordClues.all { it.clue.isNotBlank() && it.answer.isNotBlank() }
+    }
+
     fun shuffledOptions(): List<String> {
         return when (type) {
             QuestionType.TRUE_FALSE -> listOf("صح", "خطأ")
@@ -97,7 +150,7 @@ data class Stage(
     val number: Int,
     val difficulty: Difficulty,
     val biome: StageBiome,
-    val questionCount: Int = 5,
+    val questionCount: Int = 1,
     val isMilestone: Boolean = number % 50 == 0,
     val isMajorMilestone: Boolean = number % 100 == 0,
     val rewardCoins: Int = when {

@@ -179,7 +179,11 @@ fun AdventureMapScreen(
                                                 Text("المستوى: ${stage.difficulty.labelAr} · مراحل ${stage.number}–${minOf(stage.number + 124, totalStages)}", style = MaterialTheme.typography.bodyMedium)
                                             }
                                         }
-                                        Text("${stage.questionCount} أسئلة/مرحلة", style = MaterialTheme.typography.bodyMedium, color = biomeAccent)
+                                        Text(
+                                            text = if (stage.questionCount == 1) "سؤال أو لغز واحد/مرحلة" else "${stage.questionCount} أسئلة/مرحلة",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = biomeAccent
+                                        )
                                     }
                                 }
                             }
